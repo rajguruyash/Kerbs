@@ -1,0 +1,39 @@
+{
+  "name": "kerb-store",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A sneaker store with an AI customer-support assistant: hybrid retrieval over policy documents, a policy engine that resolves conflicting rules, and guarded Gemini answers. Runs on Cloudflare Workers + Supabase, or fully offline.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "start": "tsx src/server.ts",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check:data": "tsx scripts/check-data.ts",
+    "eval": "tsx scripts/eval.ts",
+    "demo": "tsx scripts/demo.ts",
+    "build:site": "tsx scripts/build-site.ts",
+    "ingest": "tsx scripts/ingest.ts",
+    "seed": "tsx scripts/seed.ts",
+    "doctor": "tsx scripts/doctor.ts",
+    "cf:dev": "wrangler dev",
+    "deploy": "npm run build:site && wrangler deploy"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "hono": "^5.0.3",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.3",
+    "@electric-sql/pglite-pgvector": "^0.1.3",
+    "@types/node": "^22.10.2",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8",
+    "wrangler": "^4.175.0"
+  }
+}

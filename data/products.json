@@ -1,0 +1,209 @@
+[
+  {
+    "id": "halden-court-low-pine-white", "brand": "Halden", "model": "Court Low", "colorway": "Pine White",
+    "title": "Halden Court Low Pine White", "category": "lifestyle", "price": 7499, "mrp": 9999,
+    "material": "Full-grain leather upper, rubber cupsole", "fit": "True to size",
+    "tags": ["white", "green", "leather", "court", "classic", "everyday", "low top"],
+    "description": "A clean court classic in off-white leather with a pine green heel tab and a flat cupsole. Goes with everything.",
+    "sizes": { "6": 2, "7": 5, "8": 7, "9": 6, "10": 4, "11": 1 }, "sizeExchange": true, "delivery": "now", "release": "2026-09-12",
+    "art": { "archetype": "lowtop", "upper": "#f3efe6", "overlay": "#1f6b4a", "accent": "#1f6b4a", "midsole": "#e7e0d0", "outsole": "#cdbf9f", "lace": "#f3efe6", "texture": "leather", "mark": "H/" }
+  },
+  {
+    "id": "halden-court-low-coal-gum", "brand": "Halden", "model": "Court Low", "colorway": "Coal Gum",
+    "title": "Halden Court Low Coal Gum", "category": "lifestyle", "price": 7999, "mrp": 9999,
+    "material": "Full-grain leather upper, gum rubber cupsole", "fit": "True to size",
+    "tags": ["black", "gum", "leather", "court", "classic", "low top"],
+    "description": "The Court Low in black leather on a gum sole. Dark, simple and easy to keep clean.",
+    "sizes": { "6": 0, "7": 3, "8": 5, "9": 4, "10": 2, "11": 0 }, "sizeExchange": true, "delivery": "standard", "release": "2026-09-12",
+    "art": { "archetype": "lowtop", "upper": "#1b1b1d", "overlay": "#2c2c30", "accent": "#d9d4c7", "midsole": "#e8e0cf", "outsole": "#b98a50", "lace": "#1b1b1d", "texture": "leather", "mark": "H/" }
+  },
+  {
+    "id": "halden-suede-terrace-tan", "brand": "Halden", "model": "Suede Terrace", "colorway": "Tan",
+    "title": "Halden Suede Terrace Tan", "category": "lifestyle", "price": 8999, "mrp": 11499,
+    "material": "Suede upper, rubber cupsole", "fit": "True to size",
+    "tags": ["tan", "suede", "cream", "terrace", "retro", "low top"],
+    "description": "A slim retro trainer in soft tan suede with a cream sole. Brush it, protect it, and it ages well.",
+    "sizes": { "6": 1, "7": 2, "8": 4, "9": 3, "10": 2, "11": 0 }, "sizeExchange": true, "delivery": "standard", "release": "2026-10-03",
+    "art": { "archetype": "lowtop", "upper": "#b08a5c", "overlay": "#8d6a43", "accent": "#f1ead9", "midsole": "#f1ead9", "outsole": "#c8b48a", "lace": "#efe6d2", "texture": "suede", "mark": "H/" }
+  },
+  {
+    "id": "voltra-pulse-4-volt", "brand": "Voltra", "model": "Pulse 4", "colorway": "Volt Charcoal",
+    "title": "Voltra Pulse 4 Volt Charcoal", "category": "running", "price": 11999, "mrp": 14999,
+    "material": "Engineered mesh upper, foam midsole, rubber outsole", "fit": "Runs half a size small",
+    "tags": ["running", "volt", "yellow", "charcoal", "mesh", "cushioned", "daily trainer"],
+    "description": "A cushioned daily trainer with a breathable mesh upper and a high-rebound foam midsole. Built for road miles.",
+    "sizes": { "6": 3, "7": 6, "8": 8, "9": 7, "10": 5, "11": 2 }, "sizeExchange": true, "delivery": "now", "release": "2026-10-15",
+    "art": { "archetype": "runner", "upper": "#d8f23a", "overlay": "#2a2d33", "accent": "#ffffff", "midsole": "#f3f4ef", "outsole": "#1e2025", "lace": "#2a2d33", "texture": "mesh", "mark": "VLT" }
+  },
+  {
+    "id": "voltra-pulse-4-black", "brand": "Voltra", "model": "Pulse 4", "colorway": "Triple Black",
+    "title": "Voltra Pulse 4 Triple Black", "category": "running", "price": 11999, "mrp": 14999,
+    "material": "Engineered mesh upper, foam midsole, rubber outsole", "fit": "Runs half a size small",
+    "tags": ["running", "black", "mesh", "cushioned", "daily trainer", "all black"],
+    "description": "The Pulse 4 in all black. Same cushioned ride, quieter look.",
+    "sizes": { "6": 2, "7": 4, "8": 6, "9": 5, "10": 3, "11": 1 }, "sizeExchange": true, "delivery": "xpress", "release": "2026-10-15",
+    "art": { "archetype": "runner", "upper": "#17181b", "overlay": "#2b2d33", "accent": "#8a8f99", "midsole": "#26282d", "outsole": "#0f1012", "lace": "#17181b", "texture": "mesh", "mark": "VLT" }
+  },
+  {
+    "id": "voltra-drift-gt-blue", "brand": "Voltra", "model": "Drift GT", "colorway": "White Cobalt",
+    "title": "Voltra Drift GT White Cobalt", "category": "running", "price": 13499, "mrp": 16499,
+    "material": "Mesh and synthetic overlay upper, dual-density foam midsole", "fit": "Runs half a size small",
+    "tags": ["running", "white", "blue", "cobalt", "stability", "long run"],
+    "description": "A stable, supportive trainer for longer runs, with a cobalt midfoot cage and a firm heel counter.",
+    "sizes": { "6": 1, "7": 3, "8": 5, "9": 4, "10": 2, "11": 1 }, "sizeExchange": true, "delivery": "xpress", "release": "2026-11-02",
+    "art": { "archetype": "runner", "upper": "#f2f5fa", "overlay": "#2f5bd8", "accent": "#ff6a3d", "midsole": "#ffffff", "outsole": "#2347a8", "lace": "#f2f5fa", "texture": "mesh", "mark": "VLT" }
+  },
+  {
+    "id": "voltra-aero-knit-grey", "brand": "Voltra", "model": "Aero Knit", "colorway": "Fog Grey",
+    "title": "Voltra Aero Knit Fog Grey", "category": "running", "price": 9999, "mrp": 12499,
+    "material": "Seamless knit upper, foam midsole", "fit": "Runs half a size small",
+    "tags": ["running", "grey", "knit", "light", "breathable", "easy"],
+    "description": "A light knit trainer with a sock-like feel. Good for easy runs and long days on your feet.",
+    "sizes": { "6": 2, "7": 4, "8": 6, "9": 5, "10": 3, "11": 2 }, "sizeExchange": true, "delivery": "standard", "release": "2026-10-28",
+    "art": { "archetype": "runner", "upper": "#9aa1ad", "overlay": "#6b7280", "accent": "#e9eef7", "midsole": "#dfe3ea", "outsole": "#3b4048", "lace": "#e9eef7", "texture": "knit", "mark": "VLT" }
+  },
+  {
+    "id": "gantry-hoop-1-red-black", "brand": "Gantry", "model": "Hoop 1", "colorway": "Red Black",
+    "title": "Gantry Hoop 1 Red Black", "category": "basketball", "price": 16999, "mrp": 19999,
+    "material": "Leather upper, rubber outsole", "fit": "True to size, roomy forefoot",
+    "tags": ["basketball", "high top", "red", "black", "leather", "limited", "retro"],
+    "description": "The high-top that started the Gantry line, in red and black leather. A limited drop, so it is not eligible for size exchange.",
+    "sizes": { "6": 0, "7": 1, "8": 2, "9": 2, "10": 1, "11": 0 }, "sizeExchange": false, "delivery": "standard", "release": "2026-11-20",
+    "art": { "archetype": "hightop", "upper": "#d1202f", "overlay": "#111114", "accent": "#ffffff", "midsole": "#f2f0ea", "outsole": "#d1202f", "lace": "#f2f0ea", "texture": "leather", "mark": "GNT" }
+  },
+  {
+    "id": "gantry-hoop-1-royal", "brand": "Gantry", "model": "Hoop 1", "colorway": "Royal White",
+    "title": "Gantry Hoop 1 Royal White", "category": "basketball", "price": 17499, "mrp": 20499,
+    "material": "Leather upper, rubber outsole", "fit": "True to size, roomy forefoot",
+    "tags": ["basketball", "high top", "blue", "royal", "white", "leather", "limited"],
+    "description": "The Hoop 1 in royal blue and white with a gold tongue label. A limited drop with no size exchange.",
+    "sizes": { "6": 1, "7": 2, "8": 3, "9": 2, "10": 1, "11": 0 }, "sizeExchange": false, "delivery": "standard", "release": "2026-11-20",
+    "art": { "archetype": "hightop", "upper": "#1f4fd1", "overlay": "#f4f4f1", "accent": "#ffcc00", "midsole": "#f4f4f1", "outsole": "#1f4fd1", "lace": "#f4f4f1", "texture": "leather", "mark": "GNT" }
+  },
+  {
+    "id": "gantry-hoop-mid-cream-navy", "brand": "Gantry", "model": "Hoop Mid", "colorway": "Cream Navy",
+    "title": "Gantry Hoop Mid Cream Navy", "category": "basketball", "price": 12999, "mrp": 15999,
+    "material": "Leather and suede upper, rubber outsole", "fit": "True to size, roomy forefoot",
+    "tags": ["basketball", "mid top", "cream", "navy", "retro", "everyday"],
+    "description": "A mid-cut take on the Hoop in cream leather with navy overlays. Easier to wear every day than the full high-top.",
+    "sizes": { "6": 2, "7": 4, "8": 5, "9": 4, "10": 3, "11": 1 }, "sizeExchange": true, "delivery": "now", "release": "2026-10-20",
+    "art": { "archetype": "hightop", "upper": "#efe6d2", "overlay": "#14284b", "accent": "#c9a15a", "midsole": "#efe6d2", "outsole": "#14284b", "lace": "#efe6d2", "texture": "leather", "mark": "GNT" }
+  },
+  {
+    "id": "ember-skate-vulc-black-white", "brand": "Ember Lab", "model": "Skate Vulc", "colorway": "Black White",
+    "title": "Ember Lab Skate Vulc Black White", "category": "skate", "price": 5999, "mrp": 7499,
+    "material": "Canvas and suede upper, vulcanised rubber sole", "fit": "True to size; vulcanised sole feels stiff at first",
+    "tags": ["skate", "black", "white", "canvas", "vulcanised", "low top", "classic"],
+    "description": "A vulcanised skate shoe with a padded tongue and a grippy flat sole. Stiff for the first few wears, then it settles in.",
+    "sizes": { "6": 3, "7": 5, "8": 7, "9": 6, "10": 4, "11": 2 }, "sizeExchange": true, "delivery": "now", "release": "2026-09-20",
+    "art": { "archetype": "skate", "upper": "#161616", "overlay": "#f2f2ef", "accent": "#ffffff", "midsole": "#f2f2ef", "outsole": "#d9d4c7", "lace": "#f2f2ef", "texture": "canvas", "mark": "EL" }
+  },
+  {
+    "id": "ember-skate-vulc-navy-gum", "brand": "Ember Lab", "model": "Skate Vulc", "colorway": "Navy Gum",
+    "title": "Ember Lab Skate Vulc Navy Gum", "category": "skate", "price": 5999, "mrp": 7499,
+    "material": "Canvas and suede upper, vulcanised rubber sole", "fit": "True to size; vulcanised sole feels stiff at first",
+    "tags": ["skate", "navy", "blue", "gum", "canvas", "vulcanised", "low top"],
+    "description": "The Skate Vulc in navy canvas with a gum outsole. A good first pair for the park or the street.",
+    "sizes": { "6": 2, "7": 4, "8": 5, "9": 5, "10": 3, "11": 1 }, "sizeExchange": true, "delivery": "standard", "release": "2026-09-20",
+    "art": { "archetype": "skate", "upper": "#1d2b4f", "overlay": "#f2f2ef", "accent": "#e8c26a", "midsole": "#f2e6c8", "outsole": "#b98a50", "lace": "#f2f2ef", "texture": "canvas", "mark": "EL" }
+  },
+  {
+    "id": "ember-deck-hi-olive", "brand": "Ember Lab", "model": "Deck Hi", "colorway": "Olive Canvas",
+    "title": "Ember Lab Deck Hi Olive Canvas", "category": "skate", "price": 6499, "mrp": 7999,
+    "material": "Heavy canvas upper, vulcanised rubber sole", "fit": "True to size; vulcanised sole feels stiff at first",
+    "tags": ["skate", "high top", "olive", "green", "canvas", "vulcanised"],
+    "description": "A high-top skate shoe in heavy olive canvas with a cream foxing stripe and reinforced ankle collar.",
+    "sizes": { "6": 1, "7": 3, "8": 4, "9": 4, "10": 2, "11": 1 }, "sizeExchange": true, "delivery": "standard", "release": "2026-10-08",
+    "art": { "archetype": "skate", "upper": "#6b7442", "overlay": "#3f4526", "accent": "#f2e6c8", "midsole": "#f2e6c8", "outsole": "#d9c9a0", "lace": "#f2e6c8", "texture": "canvas", "mark": "EL" }
+  },
+  {
+    "id": "fathom-terra-90-cream-orange", "brand": "Fathom", "model": "Terra 90", "colorway": "Cream Orange",
+    "title": "Fathom Terra 90 Cream Orange", "category": "lifestyle", "price": 6999, "mrp": 10499,
+    "material": "Mesh and synthetic suede upper, chunky foam midsole", "fit": "True to size, wide toe box",
+    "tags": ["chunky", "dad shoe", "cream", "orange", "retro", "clearance", "final sale"],
+    "description": "A chunky 90s runner in cream with orange overlays, cleared at a lower price. Final sale: no returns or size exchange for change of mind.",
+    "sizes": { "6": 0, "7": 1, "8": 2, "9": 2, "10": 1, "11": 0 }, "sizeExchange": false, "finalSale": true, "delivery": "standard", "release": "2026-06-14",
+    "art": { "archetype": "chunky", "upper": "#efe8da", "overlay": "#ff6a1a", "accent": "#2d2d2d", "midsole": "#efe8da", "outsole": "#ff6a1a", "lace": "#efe8da", "texture": "mesh", "mark": "FTHM" }
+  },
+  {
+    "id": "fathom-terra-90-grey-teal", "brand": "Fathom", "model": "Terra 90", "colorway": "Grey Teal",
+    "title": "Fathom Terra 90 Grey Teal", "category": "lifestyle", "price": 10499, "mrp": 12999,
+    "material": "Mesh and synthetic suede upper, chunky foam midsole", "fit": "True to size, wide toe box",
+    "tags": ["chunky", "dad shoe", "grey", "teal", "retro", "comfortable"],
+    "description": "The chunky Terra 90 in grey with teal overlays. Roomy toe box and a thick, cushioned midsole.",
+    "sizes": { "6": 2, "7": 4, "8": 5, "9": 5, "10": 3, "11": 2 }, "sizeExchange": true, "delivery": "xpress", "release": "2026-10-22",
+    "art": { "archetype": "chunky", "upper": "#b9bdc4", "overlay": "#2a8c8c", "accent": "#f4f4f2", "midsole": "#e8e8e4", "outsole": "#2a2d33", "lace": "#f4f4f2", "texture": "mesh", "mark": "FTHM" }
+  },
+  {
+    "id": "fathom-ridge-trail-brown", "brand": "Fathom", "model": "Ridge Trail", "colorway": "Bark Brown",
+    "title": "Fathom Ridge Trail Bark Brown", "category": "trail", "price": 12499, "mrp": 15499,
+    "material": "Ripstop mesh upper, lugged rubber outsole", "fit": "True to size, wide toe box",
+    "tags": ["trail", "running", "brown", "orange", "grip", "outdoor"],
+    "description": "A trail runner with deep lugs, a rock plate and a protective toe cap. Made for dirt, wet grass and loose gravel.",
+    "sizes": { "6": 1, "7": 2, "8": 4, "9": 3, "10": 2, "11": 1 }, "sizeExchange": true, "delivery": "standard", "release": "2026-11-05",
+    "art": { "archetype": "runner", "upper": "#7a5a3a", "overlay": "#2f3a2a", "accent": "#ff7a2a", "midsole": "#d8cdb4", "outsole": "#1b1b1b", "lace": "#2f3a2a", "texture": "mesh", "mark": "FTHM" }
+  },
+  {
+    "id": "juno-minimal-court-white", "brand": "Juno Studio", "model": "Minimal Court", "colorway": "All White",
+    "title": "Juno Studio Minimal Court All White", "category": "lifestyle", "price": 8499, "mrp": 10999,
+    "material": "Smooth leather upper, rubber cupsole", "fit": "True to size, slim profile",
+    "tags": ["white", "leather", "minimal", "court", "clean", "low top", "everyday"],
+    "description": "A pared-back court shoe in smooth white leather with a tonal sole. Nothing on it that does not need to be there.",
+    "sizes": { "6": 3, "7": 6, "8": 8, "9": 7, "10": 5, "11": 2 }, "sizeExchange": true, "delivery": "now", "release": "2026-09-05",
+    "art": { "archetype": "lowtop", "upper": "#fbfaf7", "overlay": "#fbfaf7", "accent": "#d8d4ca", "midsole": "#fbfaf7", "outsole": "#efece4", "lace": "#fbfaf7", "texture": "leather", "mark": "JUNO" }
+  },
+  {
+    "id": "juno-minimal-court-sage", "brand": "Juno Studio", "model": "Minimal Court", "colorway": "Bone Sage",
+    "title": "Juno Studio Minimal Court Bone Sage", "category": "lifestyle", "price": 8499, "mrp": 10999,
+    "material": "Smooth leather upper, rubber cupsole", "fit": "True to size, slim profile",
+    "tags": ["bone", "sage", "green", "leather", "minimal", "court", "low top"],
+    "description": "The Minimal Court in bone leather with sage green overlays. Soft colour, same clean shape.",
+    "sizes": { "6": 2, "7": 4, "8": 5, "9": 5, "10": 3, "11": 1 }, "sizeExchange": true, "delivery": "standard", "release": "2026-09-05",
+    "art": { "archetype": "lowtop", "upper": "#f3efe4", "overlay": "#9bb09a", "accent": "#6f866f", "midsole": "#f3efe4", "outsole": "#e3ded0", "lace": "#f3efe4", "texture": "leather", "mark": "JUNO" }
+  },
+  {
+    "id": "juno-monogram-court-custom", "brand": "Juno Studio", "model": "Monogram Court", "colorway": "White Gold Monogram",
+    "title": "Juno Studio Monogram Court (Kerb Custom)", "category": "lifestyle", "price": 10499, "mrp": 11999,
+    "material": "Smooth leather upper, gold foil monogram heel tab, rubber cupsole", "fit": "True to size, slim profile",
+    "tags": ["custom", "personalised", "monogram", "initials", "white", "gold", "leather", "gift"],
+    "description": "Kerb Custom: the Minimal Court with your initials stamped in gold on the heel tab. Made to order, ships 15 to 20 working days after you order.",
+    "sizes": { "6": 9, "7": 9, "8": 9, "9": 9, "10": 9, "11": 9 }, "sizeExchange": false, "personalized": true, "delivery": "standard", "release": "2026-10-10",
+    "art": { "archetype": "lowtop", "upper": "#fbfaf7", "overlay": "#fbfaf7", "accent": "#c9a15a", "midsole": "#fbfaf7", "outsole": "#efece4", "lace": "#fbfaf7", "texture": "leather", "mark": "A.K." }
+  },
+  {
+    "id": "ember-name-edition-custom", "brand": "Ember Lab", "model": "Skate Vulc Name Edition", "colorway": "Canvas Red Name",
+    "title": "Ember Lab Skate Vulc Name Edition (Kerb Custom)", "category": "skate", "price": 7999, "mrp": 9499,
+    "material": "Canvas upper with printed name on the heel, vulcanised rubber sole", "fit": "True to size; vulcanised sole feels stiff at first",
+    "tags": ["custom", "personalised", "name", "canvas", "skate", "red", "gift"],
+    "description": "Kerb Custom: a canvas Skate Vulc with your name printed on the heel in red. Made to order, ships 15 to 20 working days after you order.",
+    "sizes": { "6": 9, "7": 9, "8": 9, "9": 9, "10": 9, "11": 9 }, "sizeExchange": false, "personalized": true, "delivery": "standard", "release": "2026-10-10",
+    "art": { "archetype": "skate", "upper": "#f2f2ef", "overlay": "#e53935", "accent": "#111114", "midsole": "#f2f2ef", "outsole": "#d9d4c7", "lace": "#f2f2ef", "texture": "canvas", "mark": "NAME" }
+  },
+  {
+    "id": "kerb-surprise-box-bronze", "brand": "Kerb", "model": "Surprise Box", "colorway": "Bronze",
+    "title": "Kerb Surprise Box Bronze", "category": "box", "price": 999, "mrp": 6000,
+    "material": "Sealed box of sneaker care and accessories", "fit": "One size",
+    "tags": ["surprise box", "bronze", "care", "accessories", "gift"],
+    "description": "A sealed, numbered box of sneaker care and accessories worth up to ₹6,000. You see what is inside after you pay.",
+    "sizes": { "One size": 40 }, "sizeExchange": false, "surpriseBox": true, "finalSale": false, "delivery": "standard", "release": "2026-11-15",
+    "art": { "archetype": "box", "upper": "#b9794a", "overlay": "#e9c38f", "accent": "#fff5e0", "midsole": "#8a5630", "outsole": "#6d4224", "lace": "#fff5e0", "mark": "BRONZE" }
+  },
+  {
+    "id": "kerb-surprise-box-silver", "brand": "Kerb", "model": "Surprise Box", "colorway": "Silver",
+    "title": "Kerb Surprise Box Silver", "category": "box", "price": 8999, "mrp": 25000,
+    "material": "Sealed box containing one pair worth up to ₹25,000", "fit": "Choose your size",
+    "tags": ["surprise box", "silver", "sneakers", "gift", "mystery pair"],
+    "description": "A sealed, numbered box with one pair worth up to ₹25,000 in the size you choose. You see the pair after you pay.",
+    "sizes": { "6": 6, "7": 8, "8": 10, "9": 10, "10": 8, "11": 4 }, "sizeExchange": false, "surpriseBox": true, "delivery": "standard", "release": "2026-11-15",
+    "art": { "archetype": "box", "upper": "#a8aeb8", "overlay": "#dde1e8", "accent": "#ffffff", "midsole": "#7b828e", "outsole": "#5b616b", "lace": "#ffffff", "mark": "SILVER" }
+  },
+  {
+    "id": "kerb-care-kit", "brand": "Kerb", "model": "Care Kit", "colorway": "Cleaner, brush and cloth",
+    "title": "Kerb Sneaker Care Kit", "category": "care", "price": 1299, "mrp": 1599,
+    "material": "Foam cleaner, soft brush, microfibre cloth", "fit": "One size",
+    "tags": ["care", "cleaner", "brush", "kit", "gift"],
+    "description": "A foam cleaner, a soft-bristle brush and a microfibre cloth. Safe for leather, mesh, knit and canvas. Not for suede.",
+    "sizes": { "One size": 40 }, "sizeExchange": false, "delivery": "xpress", "release": "2026-09-01",
+    "art": { "archetype": "kit", "upper": "#2a8c8c", "overlay": "#f4f4f2", "accent": "#ff6a1a", "midsole": "#1b1b1d", "outsole": "#d9d4c7", "lace": "#ffffff", "mark": "KERB" }
+  }
+]

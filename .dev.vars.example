@@ -1,0 +1,5 @@
+# For `npm run cf:dev` (wrangler dev): copy to .dev.vars. Never commit .dev.vars.
+GEMINI_API_KEY=
+SUPABASE_URL=
+SUPABASE_SERVICE_ROLE_KEY=
+ADMIN_TOKEN=

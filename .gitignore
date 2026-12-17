@@ -1,0 +1,8 @@
+node_modules
+.env
+.dev.vars
+data/.cache
+.wrangler
+*.log
+.DS_Store
+public/_sheet.html

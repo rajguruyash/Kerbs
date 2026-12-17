@@ -1,0 +1,11 @@
+{
+  "now": [
+    { "city": "Pune", "prefixes": ["411", "412"] },
+    { "city": "Mumbai", "prefixes": ["400", "401"] },
+    { "city": "Delhi NCR", "prefixes": ["110", "122", "201"] },
+    { "city": "Bengaluru", "prefixes": ["560"] }
+  ],
+  "cutoffHourIST": 18,
+  "codBlockedPrefixes": ["19", "78", "79"],
+  "note": "Standard delivery covers every serviceable pin code in India. Remote areas can take longer."
+}
