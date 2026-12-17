@@ -17,7 +17,8 @@ else {
   try { const v = await new GeminiEmbedder(cfg.gemini).embed(['hello'], 'query'); ok(`embeddings: ${cfg.gemini.embedModel} returned ${v[0].length} numbers`); }
   catch (e) { no(`embeddings (${cfg.gemini.embedModel}): ${(e as Error).message}`, 'check the key, or set GEMINI_EMBED_MODEL to a model your key can use (list: https://ai.google.dev/gemini-api/docs/models)'); }
   for (const [tier, model] of [['small', cfg.gemini.modelSmall], ['large', cfg.gemini.modelLarge]] as const) {
-    try { const t = await new GeminiLLM(cfg.gemini).complete({ tier, system: 'Reply with one word.', user: 'Say ready.', maxTokens: 20 }); ok(`${tier} model ${model} answered: "${t.slice(0, 30)}"`); }
+    // A larger model can think for several seconds, so give it far longer than the app's own 8 s limit and report how long it took.
+    try { const t0 = Date.now(); const t = await new GeminiLLM({ ...cfg.gemini, timeoutMs: 45_000 }).complete({ tier, system: 'Reply with one word.', user: 'Say ready.', maxTokens: 20 }); ok(`${tier} model ${model} answered: "${t.slice(0, 30)}" in ${((Date.now() - t0) / 1000).toFixed(1)} s`); }
     catch (e) { no(`${tier} model ${model}: ${(e as Error).message}`, `set GEMINI_MODEL_${tier.toUpperCase()} to a model name from the AI Studio list`); }
   }
 }
