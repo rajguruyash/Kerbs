@@ -34,7 +34,7 @@ async function call(cfg: GeminiConfig, path: string, body: unknown): Promise<any
         await new Promise((r) => setTimeout(r, wait));
         continue;
       }
-      if (!res.ok) throw new ProviderError(`Gemini ${res.status}: ${(await res.text()).slice(0, 160)}`, res.status);
+      if (!res.ok) throw new ProviderError(`Gemini ${res.status}: ${(await res.text()).replace(/\s+/g, ' ').slice(0, 500)}`, res.status);
       return await res.json();
     } catch (e) {
       if (e instanceof ProviderError) throw e;
