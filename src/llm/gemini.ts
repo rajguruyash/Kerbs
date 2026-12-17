@@ -17,20 +17,26 @@ export interface GeminiConfig {
 
 const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 
-async function call(cfg: GeminiConfig, path: string, body: unknown): Promise<any> {
+/** Writing an answer may take a while (a model that thinks first can need half a minute), so it is allowed to; an embedding is quick. */
+const GENERATE_TIMEOUT_MS = 60_000;
+const EMBED_TIMEOUT_MS = 8_000;
+
+async function call(cfg: GeminiConfig, path: string, body: unknown, defaultTimeoutMs: number): Promise<any> {
   const f = cfg.fetch ?? fetch;
-  for (let attempt = 0; attempt < 2; attempt++) {
+  for (let attempt = 0; attempt < 3; attempt++) {
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), cfg.timeoutMs ?? 8000);
+    const timer = setTimeout(() => ctl.abort(), cfg.timeoutMs ?? defaultTimeoutMs);
     try {
       const res = await f(`${cfg.baseUrl ?? BASE}/${path}`, {
         method: 'POST', signal: ctl.signal,
         headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.apiKey },
         body: JSON.stringify(body),
       });
-      if (res.status === 429 && attempt === 0) {
-        // The free tier rate-limits. One short retry, then the caller falls back to its deterministic path.
-        const wait = Math.min(1500, Number(res.headers.get('retry-after') ?? 1) * 1000);
+      if (res.status === 429 && attempt < 2) {
+        // The free tier rate-limits. Wait a little (longer the second time) and ask again; only then does the caller fall back to its template.
+        const ra = res.headers.get('retry-after');
+        const secs = ra !== null && ra !== '' && Number.isFinite(Number(ra)) ? Number(ra) : 2 * (attempt + 1);
+        const wait = Math.min(8000, secs * 1000);
         await new Promise((r) => setTimeout(r, wait));
         continue;
       }
@@ -60,7 +66,7 @@ export class GeminiLLM implements LLM {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: 'user', parts: [{ text: req.user }] }],
       generationConfig,
-    });
+    }, GENERATE_TIMEOUT_MS);
     const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
     if (!text) throw new ProviderError(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? 'no candidate'})`);
@@ -81,7 +87,7 @@ export class GeminiEmbedder implements Embedder {
       const chunk = texts.slice(i, i + 90);
       const data = await call(this.cfg, `${model}:batchEmbedContents`, {
         requests: chunk.map((t) => ({ model, content: { parts: [{ text: t.slice(0, 6000) }] }, taskType, outputDimensionality: this.dim })),
-      });
+      }, EMBED_TIMEOUT_MS);
       const embeddings: { values: number[] }[] = data?.embeddings ?? [];
       if (embeddings.length !== chunk.length) throw new ProviderError('Gemini returned the wrong number of embeddings');
       // Truncated (Matryoshka) embeddings are not unit length, so normalise them for cosine search.

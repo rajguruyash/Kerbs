@@ -32,16 +32,33 @@ describe('GeminiLLM', () => {
     expect(JSON.parse((f.mock.calls[0] as unknown as [string, RequestInit])[1].body as string).generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
   });
 
-  it('retries once after a 429, then gives up with a typed error', async () => {
+  it('retries twice after a 429, then gives up with a typed error', async () => {
     const f = vi.fn(async () => json({ error: 'slow down' }, 429, { 'retry-after': '0' }));
     await expect(new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'small', system: 's', user: 'u' })).rejects.toBeInstanceOf(ProviderError);
-    expect(f).toHaveBeenCalledTimes(2);
+    expect(f).toHaveBeenCalledTimes(3);
   });
 
   it('succeeds when the retry does', async () => {
     let n = 0;
     const f = vi.fn(async () => (n++ === 0 ? json({}, 429, { 'retry-after': '0' }) : json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })));
     expect(await new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'small', system: 's', user: 'u' })).toBe('ok');
+  });
+
+  it('waits up to a minute for an answer but only 8 seconds for an embedding, unless told otherwise', async () => {
+    vi.useFakeTimers();
+    try {
+      const seen: number[] = [];
+      const slow = (async (_u: string, init: RequestInit) => new Promise((_res, rej) => { const t0 = Date.now(); init.signal!.addEventListener('abort', () => { seen.push(Date.now() - t0); rej(Object.assign(new Error('aborted'), { name: 'AbortError' })); }); })) as unknown as typeof fetch;
+      const c = { apiKey: 'k', modelSmall: 's', modelLarge: 'l', embedModel: 'e', fetch: slow } as never;
+      const a = new GeminiLLM(c).complete({ tier: 'small', system: 's', user: 'u' }).catch((e) => e);
+      await vi.advanceTimersByTimeAsync(61_000);
+      expect(await a).toBeInstanceOf(ProviderError);
+      const b = new GeminiEmbedder(c).embed(['x'], 'query').catch((e) => e);
+      await vi.advanceTimersByTimeAsync(9_000);
+      expect(await b).toBeInstanceOf(ProviderError);
+      expect(seen[0]).toBeGreaterThanOrEqual(59_000);
+      expect(seen[1]).toBeLessThanOrEqual(8_500);
+    } finally { vi.useRealTimers(); }
   });
 
   it('turns an empty candidate, a server error and a timeout into ProviderError', async () => {

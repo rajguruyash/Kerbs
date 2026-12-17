@@ -144,6 +144,8 @@ async function send(text) {
   ui.input.value = ''; autosize(); ui.send.disabled = true;
   const typing = h('div', { class: 'mwrap bot' }, h('div', { class: 'bub typing', 'aria-label': 'Kerb is typing' }, h('i'), h('i'), h('i')));
   ui.list.append(typing); ui.list.scrollTop = ui.list.scrollHeight;
+  // A model that thinks first can take half a minute. Say so, instead of leaving three dots that look stuck.
+  const slow = setTimeout(() => { typing.firstChild.append(h('span', { class: 'slowmsg' }, ' Still working on it, this one needs a moment…')); ui.list.scrollTop = ui.list.scrollHeight; }, 10000);
   let m;
   try {
     const r = await api.chat({ message: text, ...(state.sid ? { sessionId: state.sid } : {}), ...(state.productId ? { productId: state.productId } : {}) });
@@ -152,6 +154,7 @@ async function send(text) {
   } catch (e) {
     m = { role: 'error', text: e.status === 429 ? 'You are sending messages quickly. Give me a few seconds and try again.' : `I could not answer that just now. ${e.message}` };
   }
+  clearTimeout(slow);
   typing.remove();
   state.msgs.push(m); save();
   const el = messageEl(m, { last: true });

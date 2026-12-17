@@ -7,6 +7,8 @@ export interface EnvVars {
   GEMINI_MODEL_LARGE?: string;
   GEMINI_EMBED_MODEL?: string;
   GEMINI_THINKING_BUDGET?: string;
+  /** How long to wait for Gemini to write an answer (default 60). Raise it for a slow model. */
+  GEMINI_TIMEOUT_SECONDS?: string;
   SUPABASE_URL?: string;
   SUPABASE_SERVICE_ROLE_KEY?: string;
   ADMIN_TOKEN?: string;
@@ -46,6 +48,7 @@ export function readConfig(env: EnvVars | Record<string, string | undefined> = {
       modelSmall: clean(e.GEMINI_MODEL_SMALL) ?? 'gemini-3.5-flash-lite',
       modelLarge: clean(e.GEMINI_MODEL_LARGE) ?? 'gemini-3.8-flash',
       embedModel: clean(e.GEMINI_EMBED_MODEL) ?? 'gemini-embedding-001',
+      timeoutMs: clean(e.GEMINI_TIMEOUT_SECONDS) && Number(e.GEMINI_TIMEOUT_SECONDS) > 0 ? Number(e.GEMINI_TIMEOUT_SECONDS) * 1000 : undefined,
       thinkingBudget: thinking !== undefined && Number.isFinite(Number(thinking)) ? Number(thinking) : undefined,
     } : undefined,
     supabase: url && serviceKey ? { url, serviceKey } : undefined,
