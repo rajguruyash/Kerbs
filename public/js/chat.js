@@ -121,7 +121,7 @@ function stripSuggestions() { ui.list.querySelectorAll('.sugg').forEach((n) => n
 function welcome() {
   const u = auth.user();
   return h('div', { class: 'mwrap bot' },
-    h('div', { class: 'bub' }, h('p', {}, u ? `Hi ${u.name.split(' ')[0]}, I’m Kerb’s support assistant.` : 'Hi, I’m Kerb’s support assistant.'), h('p', {}, u ? 'You are signed in, so I can see the orders on your account and answer about the right one without asking for an email. I answer from the written policies and show the section I used, so you can check me.' : 'I can sort out a problem with an order, explain a policy, check a pin code or help you find a pair. I answer from the written policies and show the section I used, so you can check me.'), u ? null : h('p', { class: 'muted' }, 'Sign in and I can see your orders. Testing? The demo orders are listed under ', h('a', { class: 'link', href: '#/orders', onclick: () => { if (matchMedia('(max-width:700px)').matches) setOpen(false); } }, 'Your orders'), '.')),
+    h('div', { class: 'bub' }, h('p', {}, u ? `Hi ${u.name.split(' ')[0]}, I’m Kerb’s support assistant.` : 'Hi, I’m Kerb’s support assistant.'), h('p', {}, u ? 'You are signed in, so I can see the orders on your account and answer about the right one without asking for an email. I answer from the written policies and show the section I used, so you can check me.' : 'I can sort out a problem with an order, explain a policy, check a pin code or help you find a pair. I answer from the written policies and show the section I used, so you can check me.'), u ? null : h('p', { class: 'muted' }, 'Sign in and I can see your orders.')),
     h('div', { class: 'sugg' }, (u ? STARTERS_IN : STARTERS).map((s) => h('button', { type: 'button', onclick: () => send(s) }, s))));
 }
 

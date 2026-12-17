@@ -1,11 +1,10 @@
-import { h, icon, toast } from '../dom.js';
+import { h, icon } from '../dom.js';
 import { api } from '../api.js';
 import { inr, fmtDateTime, sizeLabel } from '../format.js';
 import { openChat } from '../chat.js';
 import { auth } from '../auth.js';
 import { art } from '../components.js';
 
-const quoted = (note) => [...note.matchAll(/"([^"]+)"/g)].map((m) => m[1]);
 
 export async function ordersPage(_p, query) {
   document.title = 'Your orders · Kerb';
@@ -36,30 +35,6 @@ export async function ordersPage(_p, query) {
     finally { btn.disabled = false; btn.textContent = 'Track order'; }
   };
 
-  // demo orders
-  const demoHost = h('div', {}, h('p', { class: 'muted' }, 'Loading the demo orders…'));
-  const loadDemo = async () => {
-    try {
-      const d = await api.demoOrders();
-      demoHost.replaceChildren(
-        h('p', { class: 'muted', style: { marginBottom: '10px', fontSize: '13.5px' } }, 'These nineteen orders are fictional and sit in different situations, so you can try the assistant on real cases. Their dates move forward with the clock, so a few are time-sensitive. If a window has closed, press “Reset demo orders”.'),
-        h('div', { class: 'demowrap' }, h('table', { class: 'demo' },
-          h('thead', {}, h('tr', {}, ['Order', 'Use these details', 'Situation', ''].map((t) => h('th', {}, t)))),
-          h('tbody', {}, d.orders.map((o) => {
-            const phrases = quoted(o.note);
-            return h('tr', {},
-              h('td', {}, h('code', {}, o.id)),
-              h('td', {}, h('div', {}, o.email), h('div', { class: 'muted' }, `or phone ending ${o.phoneLast4}`)),
-              h('td', {}, o.note.replace(/\s*Try:.*$/, '').replace(/Click "Reset demo orders" first[^.]*\.\s*/, '')),
-              h('td', {}, h('div', { style: { display: 'flex', gap: '6px', flexWrap: 'wrap' } },
-                h('button', { class: 'btn ghost small', type: 'button', onclick: () => { id.value = o.id; proof.value = o.email; lookup(); window.scrollTo({ top: 0, behavior: 'smooth' }); } }, 'Look up'),
-                phrases[0] ? h('button', { class: 'btn small', type: 'button', onclick: () => openChat({ prefill: `${phrases[0]}. Order ${o.id}, ${o.email}` }) }, 'Try in chat') : null)));
-          })))),
-        h('div', { style: { marginTop: '14px' } }, h('button', { class: 'btn ghost small', type: 'button', onclick: async (e) => { e.target.disabled = true; try { await api.resetDemo(); toast('Demo orders reset.'); await loadDemo(); } catch (x) { toast(x.message); } } }, icon('refresh', 16), 'Reset demo orders')));
-    } catch (e) { demoHost.replaceChildren(h('p', { class: 'notice bad' }, e.message)); }
-  };
-  loadDemo();
-
   const mine = h('section', { class: 'mine' });
   if (user) {
     mine.append(h('h2', {}, `Your orders, ${user.name.split(' ')[0]}`), h('p', { class: 'muted' }, 'Loading…'));
@@ -87,5 +62,5 @@ export async function ordersPage(_p, query) {
     h('nav', { class: 'crumbs', 'aria-label': 'Breadcrumb' }, h('a', { href: '#/' }, 'Home'), icon('right', 14), h('span', {}, 'Track an order')),
     h('h1', {}, 'Your orders'),
     mine,
-    h('div', { class: 'ord' }, h('div', {}, h('h2', { style: { fontSize: '22px', fontWeight: '900', marginBottom: '8px' } }, 'Look up an order'), form, h('div', { style: { marginTop: '18px' } }, result)), h('div', {}, h('h2', { style: { fontSize: '22px', fontWeight: '900', marginBottom: '8px' } }, 'Try the demo orders'), demoHost)));
+    h('div', { class: 'ord1' }, h('div', {}, h('h2', { style: { fontSize: '22px', fontWeight: '900', marginBottom: '8px' } }, 'Look up an order'), form, h('div', { style: { marginTop: '18px' } }, result))));
 }

@@ -27,8 +27,6 @@ Then try it:
 3. The order shows as **Delivered** straight away (demo shortcut: delivery is fast-forwarded). Click **Ask Kerb about it** and say
    "the pair arrived damaged" or "I want to exchange for a size 10". The assistant already knows the order, so it never asks for an
    email. With several orders it lists them and asks which one.
-4. Not signed in? The nineteen fictional demo orders (page **Your orders**, `KRB-10001` and up) open with an order ID plus the email or the
-   last 4 digits of the phone shown there.
 
 ## Connect Supabase (so accounts and orders are kept)
 
