@@ -56,6 +56,8 @@ export interface Store {
   createUser(user: User): Promise<boolean>;
   getUser(id: string): Promise<User | null>;
   getUserByEmail(email: string): Promise<User | null>;
+  /** Replace an existing account (used to make someone a support agent). */
+  updateUser(user: User): Promise<void>;
 
   // small key-value area (the demo orders remember when they were last re-anchored to "now")
   kvGet<T>(key: string): Promise<T | null>;
@@ -64,7 +66,11 @@ export interface Store {
   // records the agent creates
   nextId(prefix: string): Promise<string>;
   putRequest(r: SupportRequest): Promise<void>;
+  /** Insert or replace by id. */
   putTicket(t: Ticket): Promise<void>;
+  getTicket(id: string): Promise<Ticket | null>;
+  /** Every ticket, most recently touched first. */
   listTickets(limit?: number): Promise<Ticket[]>;
+  listTicketsForUser(userId: string, limit?: number): Promise<Ticket[]>;
   listRequests(limit?: number): Promise<SupportRequest[]>;
 }

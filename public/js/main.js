@@ -9,6 +9,8 @@ import { bagPage, thanksPage } from './pages/bag.js';
 import { ordersPage } from './pages/orders.js';
 import { helpPage } from './pages/help.js';
 import { loginPage } from './pages/login.js';
+import { ticketsPage } from './pages/tickets.js';
+import { deskPage } from './pages/desk.js';
 import { auth } from './auth.js';
 
 route(/^\/$/, () => homePage());
@@ -18,6 +20,8 @@ route(/^\/bag$/, bagPage, 'Your bag · Kerb');
 route(/^\/thanks$/, thanksPage);
 route(/^\/orders$/, ordersPage);
 route(/^\/login$/, loginPage);
+route(/^\/tickets(?:\/(?<id>ESC-\d+))?$/, ticketsPage);
+route(/^\/desk(?:\/(?<id>ESC-\d+))?$/, deskPage);
 route(/^\/help(?:\/(?<rest>[\w%.-]+))?$/, helpPage);
 
 auth.ready();

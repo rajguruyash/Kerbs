@@ -162,6 +162,10 @@ export class SupabaseStore implements Store {
       throw e;
     }
   }
+  async updateUser(user: User) {
+    if (!USER_ID.test(user.id)) return;
+    await this.rest.request('PATCH', `users?id=eq.${user.id}`, { data: user }, { prefer: 'return=minimal' });
+  }
   async getUser(id: string): Promise<User | null> {
     if (!USER_ID.test(id)) return null;
     return (await this.rest.select<{ data: User }>('users', { select: 'data', id: `eq.${id}` }))[0]?.data ?? null;
@@ -180,7 +184,18 @@ export class SupabaseStore implements Store {
 
   async nextId(prefix: string): Promise<string> { return this.rest.rpc<string>('next_id', { p: prefix }); }
   async putRequest(r: SupportRequest) { await this.rest.upsert('requests', { id: r.id, data: r }); }
+  // Tickets keep everything in the data column, so no migration is needed: the owner and the sort come out of the JSON.
   async putTicket(t: Ticket) { await this.rest.upsert('tickets', { id: t.id, data: t }); }
-  async listTickets(limit = 50) { return (await this.rest.select<{ data: Ticket }>('tickets', { select: 'data', order: 'created_at.desc', limit: String(limit) })).map((r) => r.data); }
+  async getTicket(id: string): Promise<Ticket | null> {
+    if (!SAFE_ID.test(id)) return null;
+    return (await this.rest.select<{ data: Ticket }>('tickets', { select: 'data', id: `eq.${id}` }))[0]?.data ?? null;
+  }
+  async listTickets(limit = 50) {
+    return (await this.rest.select<{ data: Ticket }>('tickets', { select: 'data', order: 'data->>updatedAt.desc.nullslast,created_at.desc', limit: String(limit) })).map((r) => r.data);
+  }
+  async listTicketsForUser(userId: string, limit = 50) {
+    if (!USER_ID.test(userId)) return [];
+    return (await this.rest.select<{ data: Ticket }>('tickets', { select: 'data', 'data->>userId': `eq.${userId}`, order: 'data->>updatedAt.desc.nullslast,created_at.desc', limit: String(limit) })).map((r) => r.data);
+  }
   async listRequests(limit = 50) { return (await this.rest.select<{ data: SupportRequest }>('requests', { select: 'data', order: 'created_at.desc', limit: String(limit) })).map((r) => r.data); }
 }

@@ -33,7 +33,7 @@ const WORN = /\b(i('ve| have)? worn|i wore|been wearing|wore (them|it)|worn (the
 const TAG_ON = /\btags?\s+(is |are )?(still |both )?(attached|on|intact|there)|with (the )?(kerb )?tags?\b|didn'?t remove (the )?tag/i;
 const TAG_OFF = /\bno tags?\b|removed (the )?tags?|tags?\s+(is |are )?(missing|removed|gone|cut|torn off|off)|cut (off )?(the )?tags?/i;
 const HUMAN = /\b(human|real person|representative|supervisor|manager|escalate|speak to (someone|a person)|talk to (someone|a person|an? (human|agent))|customer (service|care) (agent|executive)|live agent)\b/i;
-const ACCEPT = /^\s*(yes|yeah|yep|yup|ok|okay|sure|accept|go ahead|proceed|please do|sounds good|do it|confirm|fine|that works|let'?s do (it|that))\b|\bi accept\b/i;
+const ACCEPT = /^\s*(yes|yeah|yep|yup|ok|okay|sure|accept|go ahead|proceed|please do|sounds good|do it|confirm|fine|that works|let'?s do (it|that))\b|\bi accept\b|(?<!\bnot\s)(?<!n't\s)\bi('?d| would| will|'?ll)? (want|like) to (accept|go ahead|proceed|do (it|that))\b|(?<!\bnot\s)(?<!n't\s)\b(accept|take) (it|that|this|the (refund|replacement|offer|exchange))\b|\blet'?s (go ahead|proceed)\b/i;
 const DECLINE = /^\s*(no|nope|nah|not now|never ?mind|forget it|skip|don'?t)\b/i;
 const GREETING = /^\s*(hi|hello|hey|hiya|namaste|yo|good (morning|afternoon|evening))\b[\s!.,]*(there|team|kerb|support)?[\s!.,]*$/i;
 const THANKS = /^\s*(thanks|thank you|thx|cheers|great thanks|perfect|bye|that'?s all|nothing else)\b/i;
@@ -74,7 +74,7 @@ export function extractRules(text: string, ctx: ExtractCtx): Extraction {
   ex.greeting = GREETING.test(text);
   ex.thanks = THANKS.test(text);
   ex.wantsHuman = HUMAN.test(text);
-  ex.accepts = ACCEPT.test(text);
+  ex.accepts = ACCEPT.test(text) && !/\b(do not|don'?t|won'?t|can'?t|cannot|never|not)\b[^.!?]*\b(accept|take|proceed|go ahead)\b/i.test(text);
   ex.declines = DECLINE.test(text);
   ex.isQuestion = /\?\s*$/.test(text.trim()) || QUESTION_START.test(text);
   ex.pincode = normalizePincode(text.replace(/\bKRB[-\s#]?\d{5}\b/gi, ' '));

@@ -7,13 +7,15 @@ import { cosine, normalizeQuery, tokenize } from '../util/text.js';
 const RRF_K = 60;
 
 /** In-process store. Same contract as the Supabase store, so every test of the agent also covers the real wiring. */
+const byTouched = (a: Ticket, b: Ticket) => (b.updatedAt ?? b.createdAt).localeCompare(a.updatedAt ?? a.createdAt);
+
 export class MemoryStore implements Store {
   readonly kind = 'memory' as const;
   private bm25: BM25;
   private sessions = new Map<string, CaseState>();
   private orders = new Map<string, Order>();
   private users = new Map<string, User>();
-  private tickets: Ticket[] = [];
+  private tickets = new Map<string, Ticket>();
   private requests: SupportRequest[] = [];
   private cache = new Map<string, { question: string; embedding?: number[]; answer: unknown; version: string }>();
   // New orders continue after the demo orders (KRB-10001 to KRB-10019), exactly as the SQL counter does.
@@ -96,6 +98,7 @@ export class MemoryStore implements Store {
     this.users.set(user.id, structuredClone({ ...user, email }));
     return true;
   }
+  async updateUser(user: User) { if (this.users.has(user.id)) this.users.set(user.id, structuredClone(user)); }
   async getUser(id: string) { const u = this.users.get(id); return u ? structuredClone(u) : null; }
   async getUserByEmail(email: string) { const e = email.trim().toLowerCase(); const u = [...this.users.values()].find((x) => x.email === e); return u ? structuredClone(u) : null; }
 
@@ -105,7 +108,9 @@ export class MemoryStore implements Store {
     return `${prefix}-${String(n).padStart(4, '0')}`;
   }
   async putRequest(r: SupportRequest) { this.requests.push(structuredClone(r)); }
-  async putTicket(t: Ticket) { this.tickets.push(structuredClone(t)); }
-  async listTickets(limit = 50) { return this.tickets.slice(-limit).map((t) => structuredClone(t)); }
+  async putTicket(t: Ticket) { this.tickets.set(t.id, structuredClone(t)); }
+  async getTicket(id: string) { const t = this.tickets.get(id); return t ? structuredClone(t) : null; }
+  async listTickets(limit = 50) { return [...this.tickets.values()].sort(byTouched).slice(0, limit).map((t) => structuredClone(t)); }
+  async listTicketsForUser(userId: string, limit = 50) { return [...this.tickets.values()].filter((t) => t.userId === userId).sort(byTouched).slice(0, limit).map((t) => structuredClone(t)); }
   async listRequests(limit = 50) { return this.requests.slice(-limit).map((r) => structuredClone(r)); }
 }

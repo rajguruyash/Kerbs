@@ -26,4 +26,15 @@ export const api = {
   signup: (data) => post('/api/auth/signup', data).then((r) => r.user),
   login: (data) => post('/api/auth/login', data).then((r) => r.user),
   logout: () => post('/api/auth/logout', {}),
+  // tickets (customer)
+  tickets: () => req('/api/me/tickets'),
+  ticket: (id) => req(`/api/me/tickets/${encodeURIComponent(id)}`).then((r) => r.ticket),
+  newTicket: (data) => post('/api/me/tickets', data).then((r) => r.ticket),
+  replyTicket: (id, text) => post(`/api/me/tickets/${encodeURIComponent(id)}/reply`, { text }).then((r) => r.ticket),
+  myChat: () => req('/api/me/chat').then((r) => r.chat),
+  // support desk (staff)
+  staffTickets: (status) => req(`/api/staff/tickets${status ? `?status=${encodeURIComponent(status)}` : ''}`),
+  staffTicket: (id) => req(`/api/staff/tickets/${encodeURIComponent(id)}`),
+  staffReply: (id, text, resolve) => post(`/api/staff/tickets/${encodeURIComponent(id)}/reply`, { text, resolve: !!resolve }).then((r) => r.ticket),
+  staffStatus: (id, status) => post(`/api/staff/tickets/${encodeURIComponent(id)}/status`, { status }).then((r) => r.ticket),
 };

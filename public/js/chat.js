@@ -7,9 +7,14 @@ const KEY = 'kerb.chat';
 const STARTERS_IN = ['Where is my latest order?', 'My pair arrived damaged', 'I want to exchange my size', 'Can I return my order?'];
 const STARTERS = ['My pair arrived damaged', 'Where is my order?', 'I want to cancel my order', 'Can I return a Final Sale pair?', 'Is Kerb Now available in 411045?', 'Which sneakers are under ₹9,000?'];
 
-const load = () => { try { return JSON.parse(sessionStorage.getItem(KEY)) ?? null; } catch { return null; } };
-const state = Object.assign({ sid: undefined, msgs: [], productId: undefined }, load() || {});
-const save = () => { try { sessionStorage.setItem(KEY, JSON.stringify({ sid: state.sid, productId: state.productId, msgs: state.msgs.slice(-40) })); } catch { /* storage full or blocked: the chat still works */ } };
+// A signed-in customer's chat is kept per account in localStorage, so closing the tab or refreshing never loses it, and the server
+// remembers their latest conversation too (so another device can pick it up). A guest's chat lives only as long as the tab.
+const keyFor = (u) => (u ? `kerb.chat.u.${u.id}` : KEY);
+const storeFor = (u) => (u ? localStorage : sessionStorage);
+const load = (u) => { try { return JSON.parse(storeFor(u).getItem(keyFor(u))) ?? null; } catch { return null; } };
+const state = { sid: undefined, msgs: [], productId: undefined };
+let owner = null; // the account the chat on screen belongs to
+const save = () => { try { storeFor(owner).setItem(keyFor(owner), JSON.stringify({ sid: state.sid, productId: state.productId, msgs: state.msgs.slice(-40) })); } catch { /* storage full or blocked: the chat still works */ } };
 
 let ui = null, busy = false, healthInfo = null;
 
@@ -110,6 +115,7 @@ function messageEl(m, { last } = {}) {
   const bub = h('div', { class: `bub${m.role === 'error' ? ' bad' : ''}` }, body(m.text, m));
   const wrap = h('div', { class: 'mwrap bot' }, bub, h('div', { class: 'srcs' }));
   if (m.products?.length) wrap.append(h('div', { class: 'pcs' }, m.products.map(productCard)));
+  if (m.ticketId && auth.user()) wrap.append(h('a', { class: 'btn small tklink', href: `#/tickets/${m.ticketId}`, onclick: () => { if (matchMedia('(max-width:700px)').matches) setOpen(false); } }, icon('chat', 16), `Open ticket ${m.ticketId}`));
   const w = why(m.trace); if (w) wrap.append(w);
   if (m.role === 'error') wrap.append(h('button', { class: 'btn ghost small', type: 'button', onclick: retry }, 'Try again'));
   if (last && m.suggestions?.length) wrap.append(h('div', { class: 'sugg' }, m.suggestions.map((s) => h('button', { type: 'button', onclick: () => send(s) }, s))));
@@ -150,7 +156,7 @@ async function send(text) {
   try {
     const r = await api.chat({ message: text, ...(state.sid ? { sessionId: state.sid } : {}), ...(state.productId ? { productId: state.productId } : {}) });
     state.sid = r.sessionId;
-    m = { role: 'bot', text: r.reply, route: r.route, products: r.products, suggestions: r.suggestions, trace: slim(r.trace) };
+    m = { role: 'bot', text: r.reply, route: r.route, products: r.products, suggestions: r.suggestions, trace: slim(r.trace), ticketId: r.trace?.ticketId };
   } catch (e) {
     m = { role: 'error', text: e.status === 429 ? 'You are sending messages quickly. Give me a few seconds and try again.' : `I could not answer that just now. ${e.message}` };
   }
@@ -167,6 +173,28 @@ function autosize() { ui.input.style.height = 'auto'; ui.input.style.height = Ma
 
 function newChat() {
   state.sid = undefined; state.msgs = []; state.productId = undefined; save(); render(); if (!ui.panel.hidden) ui.input.focus();
+}
+
+/** Show the chat that belongs to this person: their saved one, else their latest on the server. Never someone else's. */
+let adoptToken = 0;
+async function adopt(u) {
+  const mine = ++adoptToken;
+  if (owner && owner.id !== u?.id) { try { storeFor(owner).removeItem(keyFor(owner)); } catch { /* ignore */ } } // a shared computer keeps nothing of the last person
+  owner = u ?? null;
+  const saved = load(owner);
+  state.sid = saved?.sid; state.msgs = saved?.msgs ?? []; state.productId = saved?.productId;
+  if (ui) render();
+  if (owner && !state.msgs.length) {
+    try {
+      const chat = await api.myChat();
+      if (mine !== adoptToken || state.msgs.length || !chat?.messages?.length) return;
+      state.sid = chat.sessionId;
+      state.msgs = chat.messages.map((m) => ({ role: m.role, text: m.text }));
+      const lastBot = [...state.msgs].reverse().find((m) => m.role === 'bot');
+      if (chat.ticketId && lastBot) lastBot.ticketId = chat.ticketId;
+      save(); if (ui) render();
+    } catch { /* no saved chat on the server: start empty */ }
+  }
 }
 
 export function setOpen(open) {
@@ -202,6 +230,7 @@ export function mount() {
   const status = h('span', { class: 'cs' }, 'Answers from the written policies');
   const panel = h('section', { class: 'chat', hidden: true, 'aria-label': 'Kerb support assistant' },
     h('header', {}, h('div', { class: 'av' }, 'K'), h('div', { class: 'ht' }, h('b', {}, 'Kerb assistant'), status),
+      h('a', { class: 'tkbtn', href: '#/tickets?new=1', title: 'Raise a ticket: a person replies', onclick: () => setOpen(false) }, icon('plus', 15), 'Ticket'),
       h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Start a new chat', title: 'New chat', onclick: newChat }, icon('refresh', 18)),
       h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Close chat', onclick: () => setOpen(false) }, icon('x', 20))),
     list,
@@ -213,10 +242,9 @@ export function mount() {
   input.addEventListener('input', () => { autosize(); sendBtn.disabled = busy || !input.value.trim(); });
   input.addEventListener('keydown', (e) => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(input.value); } });
   panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') setOpen(false); });
-  // Signing in or out starts a new conversation: a chat never carries over from one person to the next.
-  let who = auth.user()?.id;
-  auth.subscribe((u) => { if ((u?.id) !== who) { who = u?.id; newChat(); } });
-  auth.ready().then(() => { who = auth.user()?.id; render(); });
+  // Each person sees only their own chat. Signing in or out swaps to the right one; refreshing keeps it.
+  auth.subscribe((u) => { if ((u?.id) !== owner?.id) adopt(u); });
+  auth.ready().then(() => { if ((auth.user()?.id) !== owner?.id || !state.msgs.length) adopt(auth.user()); });
   render();
   void toast;
   return ui;

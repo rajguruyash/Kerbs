@@ -69,12 +69,26 @@ export function mountHeader(root) {
     const c = bagStore.count(); badge.textContent = String(c); badge.hidden = !c;
   };
   subscribe(sync); sync();
+  // A small number on the Tickets link: replies waiting for a customer, or tickets waiting for a staff member.
+  let pending = 0;
+  const deskLink = (u) => h('a', { class: 'acct-tk', href: u.staff ? '#/desk' : '#/tickets', title: u.staff ? 'Support desk' : 'Your tickets' }, icon(u.staff ? 'shield' : 'chat', 18), h('span', {}, u.staff ? 'Support desk' : 'Tickets'), pending ? h('i', { class: 'tkn', 'aria-label': `${pending} waiting` }, pending) : null);
   const drawAccount = (u) => {
-    if (!u) { account.replaceChildren(h('a', { class: 'btn ghost small signin', href: '#/login' }, icon('user', 16), 'Sign in')); return; }
-    account.replaceChildren(h('a', { class: 'acct-name', href: '#/orders', title: u.email }, icon('user', 18), h('span', {}, u.name.split(' ')[0])),
+    if (!u) { pending = 0; account.replaceChildren(h('a', { class: 'btn ghost small signin', href: '#/login' }, icon('user', 16), 'Sign in')); return; }
+    account.replaceChildren(deskLink(u), h('a', { class: 'acct-name', href: '#/orders', title: u.email }, icon('user', 18), h('span', {}, u.name.split(' ')[0])),
       h('button', { class: 'ibtn', type: 'button', 'aria-label': 'Sign out', title: 'Sign out', onclick: async () => { await auth.signOut(); toast('Signed out'); location.hash = '#/'; } }, icon('out', 18)));
   };
-  auth.subscribe(drawAccount); drawAccount(auth.user());
+  const refreshPending = async () => {
+    const u = auth.user(); if (!u || document.hidden) return;
+    try {
+      const n = u.staff ? (await api.staffTickets('open')).counts.open : (await api.tickets()).unread;
+      if (n !== pending) { pending = n; drawAccount(auth.user()); }
+    } catch { /* the badge is a nicety: leave it as it was */ }
+  };
+  auth.subscribe((u) => { pending = 0; drawAccount(u); refreshPending(); });
+  addEventListener('hashchange', refreshPending);
+  setInterval(refreshPending, 60000);
+  auth.ready().then(refreshPending);
+  drawAccount(auth.user());
 
   // the black strip under the header scrolls away with the page
   const items = [...TICKER, ...TICKER].map((t, i) => h('span', {}, t, h('i', {}, ' ✦')));

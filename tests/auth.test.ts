@@ -48,7 +48,7 @@ describe('sign up, sign in, sign out', () => {
     const r = await json(app, '/api/auth/signup', ada);
     expect(r.status).toBe(201);
     const body = await r.json() as any;
-    expect(body.user).toEqual({ id: expect.any(String), name: 'Ada Lovelace', email: 'ada@example.com', phone: '+91 98111 22233' });
+    expect(body.user).toEqual({ id: expect.any(String), name: 'Ada Lovelace', email: 'ada@example.com', phone: '+91 98111 22233', staff: false });
     expect(JSON.stringify(body)).not.toMatch(/hash|salt|analytical/);
     const set = r.headers.get('set-cookie')!;
     expect(set).toMatch(/kerb_session=/);

@@ -16,6 +16,7 @@ import { readToken, signToken } from './auth/token.js';
 import { refreshDemoOrders } from './shop/demo.js';
 import { statusLabel, trackingSummary } from './shop/tracking.js';
 import { RateLimiter } from './util/rateLimit.js';
+import { registerDeskRoutes } from './deskRoutes.js';
 
 export interface AppOptions {
   /** Builds (or returns the cached) agent for this request's environment. */
@@ -47,7 +48,7 @@ const Signup = z.object({
 });
 const Login = z.object({ email: z.string().trim().toLowerCase().email().max(120), password: z.string().min(1).max(100) });
 
-export const userView = (u: User) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone });
+export const userView = (u: User) => ({ id: u.id, name: u.name, email: u.email, phone: u.phone, staff: u.role === 'agent' });
 
 const Lookup = z.object({
   id: z.string().regex(/^[A-Za-z]{2,4}-\d{3,6}$/),
@@ -144,7 +145,10 @@ export function createApp(opts: AppOptions) {
     if (!rt.mode.chunks) return c.json({ error: 'not_ready', message: 'The assistant is being set up and has no policies loaded yet.' }, 503);
     try {
       const user = await currentUser(c, rt);
-      return c.json(await rt.agent.handle(body.data.sessionId, body.data.message, { productId: body.data.productId, user: user ? { id: user.id, name: user.name } : undefined }));
+      const res = await rt.agent.handle(body.data.sessionId, body.data.message, { productId: body.data.productId, user: user ? { id: user.id, name: user.name } : undefined });
+      // Remember which conversation is the customer's latest, so it can be picked up again after a refresh, on another device, or after signing back in.
+      if (user && res.sessionId !== body.data.sessionId) await rt.deps.store.kvPut(`lastchat:${user.id}`, res.sessionId).catch(() => undefined);
+      return c.json(res);
     } catch (e) {
       console.error('chat failed', short(e));
       return c.json({ error: 'unavailable', message: 'I could not complete that just now. Please try again, or write to help@kerb.example.' }, 503);
@@ -298,6 +302,8 @@ export function createApp(opts: AppOptions) {
   app.get('/api/admin/tickets', async (c) => { const rt = await admin(c); return rt instanceof Response ? rt : c.json({ tickets: await rt.deps.store.listTickets(100) }); });
   app.get('/api/admin/requests', async (c) => { const rt = await admin(c); return rt instanceof Response ? rt : c.json({ requests: await rt.deps.store.listRequests(100) }); });
   app.get('/api/admin/orders', async (c) => { const rt = await admin(c); return rt instanceof Response ? rt : c.json({ orders: await rt.deps.store.listOrders(100) }); });
+
+  registerDeskRoutes(app, { currentUser: (c, rt) => currentUser(c, rt), runtime: (c) => opts.runtime(c.env), now });
 
   app.all('/api/*', (c) => c.json({ error: 'not_found' }, 404));
   return app;

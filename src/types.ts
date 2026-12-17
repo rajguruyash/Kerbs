@@ -170,6 +170,17 @@ export interface SupportRequest {
   fee?: number;
 }
 
+/** open = waiting for our team, answered = our team replied and the customer is next, resolved = closed (a new customer reply reopens it). */
+export type TicketStatus = 'open' | 'answered' | 'resolved';
+
+export interface TicketMessage {
+  id: string;
+  from: 'customer' | 'staff' | 'assistant';
+  name?: string;
+  text: string;
+  at: string;
+}
+
 export interface Ticket {
   id: string; // ESC-0001
   sessionId: string;
@@ -178,6 +189,15 @@ export interface Ticket {
   reason: string;
   summary: string[];
   createdAt: string;
+  // Everything below is optional, so tickets written before the support desk existed still read.
+  userId?: string; // the signed-in account that owns it; only that account can open it
+  email?: string;
+  source?: 'assistant' | 'form'; // handed over by the assistant, or raised by the customer on the Tickets page
+  subject?: string;
+  status?: TicketStatus;
+  messages?: TicketMessage[];
+  updatedAt?: string;
+  lastStaff?: string; // first name of the person who replied last
 }
 
 // ---- accounts ----------------------------------------------------------------
@@ -188,4 +208,6 @@ export interface User {
   phone: string;
   createdAt: string;
   pw: { hash: string; salt: string; iter: number };
+  /** 'agent' opens the support desk. Self-signup never makes one: only `npm run add-agent` does. */
+  role?: 'customer' | 'agent';
 }

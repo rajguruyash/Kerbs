@@ -305,3 +305,37 @@ describe('the language model is optional and never in charge', () => {
     expect(r.reply).toMatch(/accept/i);
   });
 });
+
+describe('follow-up questions after a refund is agreed', () => {
+  const start = ['Order KRB-10001 aarav.mehta@example.com, it arrived damaged'];
+
+  it('"accept, but when will I get my refund and where" does both: registers it and answers from the Refund Policy', async () => {
+    const app = await makeApp();
+    const r = await converse(app, [...start, 'I want a refund, accept but in how many days will I get my refund and where will I get it']);
+    const reply = r[1].reply;
+    expect(reply).toMatch(/I've registered/);
+    expect(reply).toMatch(/\[F1\]/);
+    expect(reply).toMatch(/\[F2\]/);
+    expect(reply).toMatch(/7 to 10 working days/);
+    expect(reply).not.toMatch(/Anything else I can help with/);
+  });
+
+  it('asked again later, answers the same from the policy instead of re-deciding or escalating', async () => {
+    const app = await makeApp();
+    const r = await converse(app, [...start, 'refund', 'accept', 'in how many days will I get my refund and where', 'yes when will I get it', 'no when will I get my refund']);
+    for (const turn of r.slice(3)) {
+      expect(turn.reply).toMatch(/\[F2\]/);
+      expect(turn.reply).toMatch(/7 to 10 working days/);
+      expect(turn.trace.stage).not.toBe('escalated');
+    }
+    expect(await app.store.listTickets()).toHaveLength(0);
+  });
+
+  it('repeating a problem that was already decided says so rather than inventing an answer or a ticket', async () => {
+    const app = await makeApp();
+    const r = await converse(app, [...start, 'refund', 'accept', 'my pair is damaged, torn and dirty']);
+    expect(r[3].reply).toMatch(/already looked at everything/);
+    expect(r[3].trace.stage).not.toBe('escalated');
+    expect(await app.store.listTickets()).toHaveLength(0);
+  });
+});

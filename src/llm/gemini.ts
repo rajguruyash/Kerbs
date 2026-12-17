@@ -20,6 +20,9 @@ const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 /** Writing an answer may take a while (a model that thinks first can need half a minute), so it is allowed to; an embedding is quick. */
 const GENERATE_TIMEOUT_MS = 60_000;
 const EMBED_TIMEOUT_MS = 8_000;
+/** Newer Gemini models think before they answer, and the thinking counts against maxOutputTokens. Without headroom the visible answer is cut off
+ *  after a greeting or mid-word ("...regarding your order **KRB"). The caller's limit is for the words; this is extra room for the thinking. */
+const THINKING_HEADROOM = 2048;
 
 async function call(cfg: GeminiConfig, path: string, body: unknown, defaultTimeoutMs: number): Promise<any> {
   const f = cfg.fetch ?? fetch;
@@ -71,7 +74,7 @@ export class GeminiLLM implements LLM {
   }
 
   private async generate(model: string, req: CompleteRequest): Promise<string> {
-    const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens ?? 400, temperature: 0.2 };
+    const generationConfig: Record<string, unknown> = { maxOutputTokens: (req.maxTokens ?? 400) + THINKING_HEADROOM, temperature: 0.2 };
     if (req.json) generationConfig.responseMimeType = 'application/json';
     const send = (withThinking: boolean) => call(this.cfg, `models/${model}:generateContent`, {
       systemInstruction: { parts: [{ text: req.system }] },
@@ -88,6 +91,8 @@ export class GeminiLLM implements LLM {
     const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
     if (!text) throw new ProviderError(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? 'no candidate'})`);
+    // A reply that was cut off is worse than none: the caller then uses its own checked template instead of showing half a sentence.
+    if (data?.candidates?.[0]?.finishReason === 'MAX_TOKENS') throw new ProviderError('Gemini answer was cut off (MAX_TOKENS)');
     return text;
   }
 }

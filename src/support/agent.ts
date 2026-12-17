@@ -13,6 +13,7 @@ import { checkPincode } from '../shop/serviceability.js';
 import { P } from '../policy/params.js';
 import { ago } from '../util/time.js';
 import { list } from '../util/text.js';
+import { customerReply, MAX_TEXT, statusOf } from './tickets.js';
 
 type Out = Pick<ChatResponse, 'reply' | 'route' | 'suggestions' | 'products'>;
 const MAX_VERIFY = 3;
@@ -24,6 +25,13 @@ export const newState = (id: string): CaseState => ({
 
 const namedRemedy = (t: string): Remedy | undefined =>
   /\brefund|money back\b/i.test(t) ? 'refund' : /\breplac/i.test(t) ? 'replacement' : /\bexchange|swap\b/i.test(t) ? 'exchange' : /gift ?card|store credit/i.test(t) ? 'gift_card' : undefined;
+
+/** A line a person can scan in a queue: what went wrong and on which order. */
+function ticketSubject(state: CaseState, order: Order | undefined, reason: string): string {
+  const what = [...new Set(state.issues.filter((i) => i.type !== 'unclear').map((i) => ISSUE_LABEL[i.type]))].join(', ');
+  const base = what || reason;
+  return `${base.charAt(0).toUpperCase()}${base.slice(1)}${order ? ` · ${order.id}` : ''}`;
+}
 
 export class SupportAgent {
   constructor(private d: AgentDeps) {}
@@ -84,11 +92,20 @@ export class SupportAgent {
     }
     if (ex.thanks && state.turns > 1 && !open) return { route: 'smalltalk', reply: "You're welcome! Anything else I can help with?", suggestions: [] };
 
+    const refundQ = !ex.orderId && this.asksAboutRefund(state, text);
     if (state.stage === 'recommended') {
       const done = await this.confirm(state, ex, text, trace);
-      if (done) return done;
+      if (done) {
+        // "accept, but when will I get my refund?": do the one thing, then answer the other instead of ignoring it.
+        const more = !ex.orderId && this.asksAboutRefund(state, text) ? await this.refundFollowUp(state, trace) : null;
+        return more ? { ...done, reply: `${done.reply.replace(/\s*Anything else I can help with\?$/, '')}\n\n${more}` } : done;
+      }
     }
-    if (state.stage === 'escalated' && ex.intent === 'case' && !ex.orderId) {
+    if (refundQ) {
+      const more = await this.refundFollowUp(state, trace);
+      if (more) return { route: 'case', reply: more, suggestions: ['Talk to a human'] };
+    }
+    if (state.stage === 'escalated' && state.ticketId && ex.intent === 'case' && !ex.orderId) {
       return { route: 'escalation', reply: `Your case **${state.ticketId}** is with our support team. A specialist replies within ${P.escalationReplyBusinessDays} business day, and the summary is already attached, so you will not need to repeat anything.`, suggestions: [] };
     }
 
@@ -213,6 +230,11 @@ export class SupportAgent {
     }
     const decisions = results.map((r) => r.decision);
     trace.decisions = decisions;
+    if (!decisions.length) {
+      // Everything the customer has said was already decided, so there is nothing new to work out. Saying so beats re-running the policy engine on nothing.
+      const reg = state.requests.length ? ` (${state.requests.map((r) => r.id).join(', ')})` : '';
+      return { route: 'case', reply: `I've already looked at everything you've told me about this order${reg}. If something new has gone wrong, describe it and I'll check it against the policies, or say **human** and I'll pass this to a specialist.`, suggestions: ['Talk to a human'] };
+    }
     const esc = decisions.filter((d) => d.status === 'escalate');
     const follow = results.filter((r) => r.followUp && r.decision.status !== 'escalate');
     let ticket: Ticket | undefined;
@@ -322,7 +344,41 @@ export class SupportAgent {
     };
   }
 
+  /** A question about when or where a refund arrives, in a conversation where a refund has been agreed or registered. */
+  private asksAboutRefund(state: CaseState, text: string): boolean {
+    // Only once a refund is registered. Before that, a general question such as "how long does a refund take?" goes through the normal policy search.
+    if (!state.requests.some((r) => r.kind === 'refund')) return false;
+    const lastBot = [...state.history].reverse().find((m) => m.role === 'bot')?.text ?? '';
+    const refundish = /\b(refund|money|credited?|gift ?card)\b/i.test(text) || (/refund/i.test(lastBot) && /\b(it|that)\b/i.test(text));
+    return refundish && /\b(when|how (long|many days|soon)|where|which (account|method)|how (will|do|can) i (get|receive))\b/i.test(text);
+  }
+
+  /** Where a refund goes and how long it takes, read straight from the Refund Policy so the figures are the policy's own. */
+  private async refundFollowUp(state: CaseState, trace: Trace): Promise<string | null> {
+    const got = await this.d.store.getChunks(['F1', 'F2']);
+    const f1 = got.find((c) => c.id === 'F1'), f2 = got.find((c) => c.id === 'F2');
+    if (!f1 || !f2 || f1.supersededBy || f2.supersededBy) return null;
+    const order = state.orderId ? await this.d.store.getOrder(state.orderId) : null;
+    const reg = state.requests.filter((r) => r.kind === 'refund').map((r) => r.id);
+    const pay = order ? (order.paymentMethod === 'cod' ? 'This was a cash-on-delivery order, so the refund is paid by NEFT to the bank account you give us.' : `You paid by ${order.paymentMethod.toUpperCase()}, so that is where it goes back.`) : '';
+    trace.guards.push('refund timing answered from policy F1 and F2');
+    return [
+      reg.length ? `Here is how your refund${reg.length > 1 ? 's' : ''} (${reg.join(', ')}) will reach you.` : 'Here is how an approved refund reaches you.',
+      `• **Where it goes** [F1]: ${f1.text}${pay ? ` ${pay}` : ''}`,
+      `• **How long** [F2]: ${f2.text}`,
+    ].join('\n');
+  }
+
   private async createTicket(state: CaseState, order: Order | undefined, reason: string, decisions: Decision[]): Promise<Ticket> {
+    const at = this.now().toISOString();
+    // The same conversation never opens a second ticket: a later "talk to a person" adds to the one that is already with the team.
+    const existing = state.ticketId ? await this.d.store.getTicket(state.ticketId) : null;
+    if (existing) {
+      const last = [...state.history].reverse().find((h) => h.role === 'user');
+      const t = last && statusOf(existing) !== 'open' ? customerReply(existing, last.text, at) : existing;
+      if (t !== existing) await this.d.store.putTicket(t);
+      return t;
+    }
     const id = await this.d.store.nextId('ESC');
     const summary = [
       `Reason: ${reason}`,
@@ -331,7 +387,12 @@ export class SupportAgent {
       ...decisions.flatMap((d) => [`Decision (${ISSUE_LABEL[d.type]}): ${d.status}${d.allowed.length ? ', allowed ' + d.allowed.join('/') : ''}${d.held?.length ? ', held ' + d.held.join('/') : ''}`, ...d.citations.map((c) => `  [${c.ruleId}] ${c.docTitle} (effective ${c.effective}) as ${c.role}`)]),
       ...state.history.slice(-6).map((h) => `${h.role === 'user' ? 'Customer' : 'Assistant'}: ${h.text.slice(0, 200)}`),
     ];
-    const t: Ticket = { id, sessionId: state.sessionId, orderId: order?.id, customer: order?.customer.name, reason, summary, createdAt: this.now().toISOString() };
+    const t: Ticket = {
+      id, sessionId: state.sessionId, orderId: order?.id, customer: order?.customer.name ?? state.userName, userId: state.userId, email: order?.customer.email,
+      source: 'assistant', subject: ticketSubject(state, order, reason), reason, summary, createdAt: at, updatedAt: at, status: 'open', messages: [],
+    };
+    // The conversation so far goes in as the first messages, so the person who picks it up reads exactly what the customer saw.
+    t.messages = state.history.slice(-16).map((h, i) => ({ id: `m${i + 1}`, from: h.role === 'user' ? 'customer' as const : 'assistant' as const, text: h.text.slice(0, MAX_TEXT), at }));
     await this.d.store.putTicket(t);
     state.ticketId = t.id;
     return t;
@@ -339,13 +400,16 @@ export class SupportAgent {
 
   private async escalate(state: CaseState, reason: string, trace: Trace, order?: Order): Promise<Out> {
     const o = order ?? (state.verified && state.orderId ? (await this.d.store.getOrder(state.orderId)) ?? undefined : undefined);
+    const had = !!state.ticketId;
     const t = await this.createTicket(state, o, reason, Object.values(state.decided));
     state.stage = 'escalated';
     state.pending = [];
     trace.decisions = Object.values(state.decided);
+    const follow = state.userId ? ` You can read their reply and write back under **Your tickets** (the Tickets link at the top), and the conversation continues there.` : ' Sign in to follow it and read their reply on the Tickets page.';
+    if (had) return { route: 'escalation', reply: `This conversation is already with our team as case **${t.id}**, so I haven't opened a second one. Your latest message is on it.${state.userId ? ' Read their reply and write back under **Your tickets** (the Tickets link at the top).' : ''}`, suggestions: [] };
     return {
       route: 'escalation',
-      reply: `I've passed this to our support team as case **${t.id}** (${reason}). A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.`,
+      reply: `I've passed this to our support team as case **${t.id}** (${reason}). A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.${follow}`,
       suggestions: [],
     };
   }

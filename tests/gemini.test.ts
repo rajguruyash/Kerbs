@@ -19,7 +19,7 @@ describe('GeminiLLM', () => {
     const body = JSON.parse(init.body as string);
     expect(body.systemInstruction.parts[0].text).toBe('SYS');
     expect(body.contents[0].parts[0].text).toBe('USER');
-    expect(body.generationConfig.maxOutputTokens).toBe(50);
+    expect(body.generationConfig.maxOutputTokens).toBe(50 + 2048); // the caller's 50 for the words, plus room for the model to think
     expect(body.generationConfig.thinkingConfig).toBeUndefined();
     expect((f.mock.calls[1] as unknown as [string])[0]).toContain('models/large-m:');
     expect(JSON.parse((f.mock.calls[1] as unknown as [string, RequestInit])[1].body as string).generationConfig.responseMimeType).toBe('application/json');
@@ -82,6 +82,11 @@ describe('GeminiLLM', () => {
     expect(await new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'large', system: 's', user: 'u' })).toBe('from small');
     expect(urls.filter((u) => u.includes('large-m'))).toHaveLength(3);
     expect(urls.some((u) => u.includes('small-m'))).toBe(true);
+  });
+
+  it('treats an answer cut off at the token limit as a failure, never as a reply', async () => {
+    const f = vi.fn(async () => json({ candidates: [{ finishReason: 'MAX_TOKENS', content: { parts: [{ text: 'Hi Yash, regarding your order **KRB' }] } }] }));
+    await expect(new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'large', system: 's', user: 'u' })).rejects.toThrow(/cut off/);
   });
 
   it('does not fall back to the other model on a bad request', async () => {

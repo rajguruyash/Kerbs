@@ -19,6 +19,7 @@
     "ingest": "tsx scripts/ingest.ts",
     "seed": "tsx scripts/seed.ts",
     "doctor": "tsx scripts/doctor.ts",
+    "add-agent": "tsx scripts/add-agent.ts",
     "cf:dev": "wrangler dev",
     "deploy": "npm run build:site && wrangler deploy"
   },
