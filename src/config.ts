@@ -28,7 +28,9 @@ export interface Config {
 }
 
 const num = (v: string | undefined, d: number) => { const n = Number(v); return v !== undefined && v !== '' && Number.isFinite(n) && n > 0 ? n : d; };
-const fallbackSecret = crypto.randomUUID() + crypto.randomUUID();
+// Made on first use, not at load: Cloudflare Workers refuse to generate random values in global scope.
+let fallbackSecret: string | undefined;
+const randomSecret = () => (fallbackSecret ??= crypto.randomUUID() + crypto.randomUUID());
 const clean = (v: string | undefined) => { const t = v?.trim(); return t ? t : undefined; };
 
 export function readConfig(env: EnvVars | Record<string, string | undefined> = {}): Config {
@@ -48,7 +50,7 @@ export function readConfig(env: EnvVars | Record<string, string | undefined> = {
     } : undefined,
     supabase: url && serviceKey ? { url, serviceKey } : undefined,
     adminToken: clean(e.ADMIN_TOKEN),
-    sessionSecret: clean(e.SESSION_SECRET) ?? serviceKey ?? fallbackSecret,
+    sessionSecret: clean(e.SESSION_SECRET) ?? serviceKey ?? randomSecret(),
     chatRate: num(e.CHAT_RATE_PER_MINUTE, 20),
     checkoutRate: num(e.CHECKOUT_RATE_PER_MINUTE, 6),
     port: num(e.PORT, 3000),
