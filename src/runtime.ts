@@ -38,6 +38,14 @@ class DisabledEmbedder implements Embedder {
   async embed(): Promise<number[][]> { throw new ProviderError('dense search disabled: embedder mismatch'); }
 }
 
+/** The public (anon / publishable) key reads nothing and writes nothing here (RLS has no policies), which looks like an empty database. */
+export function keyProblem(key: string): string | undefined {
+  let role: unknown;
+  try { role = JSON.parse(atob(key.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).role; } catch { /* not a JWT: a new-style key */ }
+  if (key.startsWith('sb_publishable_') || role === 'anon') return 'SUPABASE_SERVICE_ROLE_KEY holds the public (anon/publishable) key. Use the service_role (or "secret") key from Supabase → Project settings → API.';
+  return undefined;
+}
+
 export async function buildSupabaseRuntime(cfg: Config, now?: () => Date): Promise<Runtime> {
   if (!cfg.supabase) throw new Error('Supabase is not configured (SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY).');
   const store = new SupabaseStore(new Rest(cfg.supabase));
@@ -52,6 +60,10 @@ export async function buildSupabaseRuntime(cfg: Config, now?: () => Date): Promi
     warnings.push(`Stored vectors were made by "${stats.embedder}" but this deployment embeds queries with "${embedder.name}". Vector search is off until you re-run \`npm run ingest\` with the same settings.`);
     embedder = new DisabledEmbedder(embedder.name);
   }
+  const bad = keyProblem(cfg.supabase.serviceKey);
+  if (bad) warnings.push(bad);
+  try { await store.rest.select('users', { select: 'id', limit: '1' }); }
+  catch (e) { warnings.push(`Accounts are not set up (${(e as Error).message.slice(0, 160)}). Run supabase/migrations/0002_accounts.sql in the Supabase SQL editor.`); }
   const catalogue = new Catalogue(products);
   const deps: AgentDeps = { store, retriever: new Retriever(store, embedder), llm, catalogue, serviceability, now };
   return {

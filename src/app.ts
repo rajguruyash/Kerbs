@@ -10,6 +10,7 @@ import { Catalogue, ANGLES } from './shop/catalogue.js';
 import { checkPincode } from './shop/serviceability.js';
 import { CheckoutInput, buildOrder } from './shop/checkout.js';
 import { demoOrderGuide, fulfil, verifyProof } from './shop/orders.js';
+import { StoreError } from './store/supabase.js';
 import { checkPassword, hashPassword } from './auth/password.js';
 import { readToken, signToken } from './auth/token.js';
 import { refreshDemoOrders } from './shop/demo.js';
@@ -171,7 +172,10 @@ export function createApp(opts: AppOptions) {
     let rt: Runtime;
     try { rt = await opts.runtime(c.env); } catch { return c.json({ error: 'not_configured', message: 'Accounts are not available right now.' }, 503); }
     const user: User = { id: crypto.randomUUID(), email: body.data.email, name: body.data.name, phone: body.data.phone, createdAt: now().toISOString(), pw: await hashPassword(body.data.password) };
-    if (!(await rt.deps.store.createUser(user))) return c.json({ error: 'exists', message: 'An account with this email already exists. Sign in instead.', field: 'email' }, 409);
+    let created: boolean;
+    try { created = await rt.deps.store.createUser(user); }
+    catch (e) { if (e instanceof StoreError) { console.error('signup failed', short(e)); return c.json({ error: 'unavailable', message: 'Accounts are not available right now. Please try again in a few minutes.' }, 503); } throw e; }
+    if (!created) return c.json({ error: 'exists', message: 'An account with this email already exists. Sign in instead.', field: 'email' }, 409);
     await startSession(c, user);
     return c.json({ user: userView(user) }, 201);
   });
@@ -182,7 +186,9 @@ export function createApp(opts: AppOptions) {
     if (!body.success) return c.json({ error: 'invalid', message: 'Enter your email and password.' }, 422);
     let rt: Runtime;
     try { rt = await opts.runtime(c.env); } catch { return c.json({ error: 'not_configured', message: 'Accounts are not available right now.' }, 503); }
-    const user = await rt.deps.store.getUserByEmail(body.data.email);
+    let user: User | null;
+    try { user = await rt.deps.store.getUserByEmail(body.data.email); }
+    catch (e) { if (e instanceof StoreError) { console.error('login lookup failed', short(e)); return c.json({ error: 'unavailable', message: 'Accounts are not available right now. Please try again in a few minutes.' }, 503); } throw e; }
     // An unknown email costs the same time as a wrong password, and gets the same words.
     const ok = user ? await checkPassword(body.data.password, user.pw) : (await checkPassword(body.data.password, DUMMY_PW), false);
     if (!user || !ok) return c.json({ error: 'bad_login', message: 'That email and password do not match.' }, 401);

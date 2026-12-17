@@ -171,3 +171,14 @@ describe('ingest', () => {
     expect(calls.find((c) => c.method === 'POST')!.body[0].embedding).toBeNull();
   });
 });
+
+import { keyProblem } from '../src/runtime.js';
+describe('keyProblem', () => {
+  const jwt = (role: string) => `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ role })).toString('base64url')}.sig`;
+  it('flags the public key, in either format, and accepts the service key', () => {
+    expect(keyProblem(jwt('anon'))).toMatch(/public/);
+    expect(keyProblem('sb_publishable_abc')).toMatch(/public/);
+    expect(keyProblem(jwt('service_role'))).toBeUndefined();
+    expect(keyProblem('sb_secret_abc')).toBeUndefined();
+  });
+});
