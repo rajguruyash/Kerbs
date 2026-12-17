@@ -24,7 +24,7 @@ export async function ordersPage(_p, query) {
       h('ul', { style: { margin: '8px 0 12px', paddingLeft: '18px', color: '#34343a' } }, t.lines.map((l) => h('li', {}, l))),
       h('div', { style: { borderTop: '1px solid var(--line)', paddingTop: '12px' } }, o.items.map((i) => h('div', { style: { display: 'flex', justifyContent: 'space-between', gap: '12px', padding: '3px 0' } }, h('span', {}, i.title, i.size && /^\d/.test(i.size) ? ` · ${sizeLabel(i.size)}` : ''), h('b', {}, inr(i.price)))), h('div', { style: { display: 'flex', justifyContent: 'space-between', paddingTop: '8px', fontWeight: '900' } }, h('span', {}, 'Total'), h('span', {}, inr(o.total)))),
       h('ol', { class: 'tl' }, o.events.map((e) => h('li', {}, e.label, h('small', {}, fmtDateTime(e.at))))),
-      h('button', { class: 'btn ghost small', type: 'button', style: { marginTop: '8px' }, onclick: () => openChat({ prefill: `I need help with order ${o.id}. My details are ${proof.value.trim()}. ` }) }, icon('chat', 16), 'Get help with this order')));
+      h('button', { class: 'btn ghost small', type: 'button', style: { marginTop: '8px' }, onclick: () => openChat({ prefill: `I need help with order ${o.id}.${proof.value.trim() ? ` My details are ${proof.value.trim()}.` : ''} ` }) }, icon('chat', 16), 'Get help with this order')));
   };
   const lookup = async (e) => {
     e?.preventDefault(); err.textContent = '';
