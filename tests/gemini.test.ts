@@ -34,7 +34,7 @@ describe('GeminiLLM', () => {
 
   it('retries twice after a 429, then gives up with a typed error', async () => {
     const f = vi.fn(async () => json({ error: 'slow down' }, 429, { 'retry-after': '0' }));
-    await expect(new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'small', system: 's', user: 'u' })).rejects.toBeInstanceOf(ProviderError);
+    await expect(new GeminiLLM(cfg(f as unknown as typeof fetch, { modelLarge: 'small-m' })).complete({ tier: 'small', system: 's', user: 'u' })).rejects.toBeInstanceOf(ProviderError);
     expect(f).toHaveBeenCalledTimes(3);
   });
 
@@ -49,7 +49,7 @@ describe('GeminiLLM', () => {
     try {
       const seen: number[] = [];
       const slow = (async (_u: string, init: RequestInit) => new Promise((_res, rej) => { const t0 = Date.now(); init.signal!.addEventListener('abort', () => { seen.push(Date.now() - t0); rej(Object.assign(new Error('aborted'), { name: 'AbortError' })); }); })) as unknown as typeof fetch;
-      const c = { apiKey: 'k', modelSmall: 's', modelLarge: 'l', embedModel: 'e', fetch: slow } as never;
+      const c = { apiKey: 'k', modelSmall: 's', modelLarge: 's', embedModel: 'e', fetch: slow } as never;
       const a = new GeminiLLM(c).complete({ tier: 'small', system: 's', user: 'u' }).catch((e) => e);
       await vi.advanceTimersByTimeAsync(61_000);
       expect(await a).toBeInstanceOf(ProviderError);
@@ -59,6 +59,35 @@ describe('GeminiLLM', () => {
       expect(seen[0]).toBeGreaterThanOrEqual(59_000);
       expect(seen[1]).toBeLessThanOrEqual(8_500);
     } finally { vi.useRealTimers(); }
+  });
+
+  it('waits out a 503 "high demand" and asks again', async () => {
+    let n = 0;
+    const f = vi.fn(async () => (n++ === 0 ? json({ error: 'busy' }, 503, { 'retry-after': '0' }) : json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] })));
+    expect(await new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'large', system: 's', user: 'u' })).toBe('ok');
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('asks again without thinkingBudget when the model rejects it with a 400', async () => {
+    const bodies: any[] = [];
+    const f = vi.fn(async (_u: string, init: RequestInit) => { const b = JSON.parse(String(init.body)); bodies.push(b); return b.generationConfig.thinkingConfig ? json({ error: 'bad' }, 400) : json({ candidates: [{ content: { parts: [{ text: 'ok' }] } }] }); });
+    expect(await new GeminiLLM(cfg(f as unknown as typeof fetch, { thinkingBudget: 0 })).complete({ tier: 'small', system: 's', user: 'u' })).toBe('ok');
+    expect(bodies[0].generationConfig.thinkingConfig).toEqual({ thinkingBudget: 0 });
+    expect(bodies[1].generationConfig.thinkingConfig).toBeUndefined();
+  });
+
+  it('tries the other model when the wanted one stays busy', async () => {
+    const urls: string[] = [];
+    const f = vi.fn(async (u: string) => { urls.push(u); return u.includes('large-m') ? json({ error: 'busy' }, 503, { 'retry-after': '0' }) : json({ candidates: [{ content: { parts: [{ text: 'from small' }] } }] }); });
+    expect(await new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'large', system: 's', user: 'u' })).toBe('from small');
+    expect(urls.filter((u) => u.includes('large-m'))).toHaveLength(3);
+    expect(urls.some((u) => u.includes('small-m'))).toBe(true);
+  });
+
+  it('does not fall back to the other model on a bad request', async () => {
+    const f = vi.fn(async () => json({ error: 'bad' }, 400));
+    await expect(new GeminiLLM(cfg(f as unknown as typeof fetch)).complete({ tier: 'large', system: 's', user: 'u' })).rejects.toMatchObject({ status: 400 });
+    expect(f).toHaveBeenCalledTimes(1);
   });
 
   it('turns an empty candidate, a server error and a timeout into ProviderError', async () => {

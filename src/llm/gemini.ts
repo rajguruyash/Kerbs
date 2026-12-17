@@ -32,8 +32,8 @@ async function call(cfg: GeminiConfig, path: string, body: unknown, defaultTimeo
         headers: { 'content-type': 'application/json', 'x-goog-api-key': cfg.apiKey },
         body: JSON.stringify(body),
       });
-      if (res.status === 429 && attempt < 2) {
-        // The free tier rate-limits. Wait a little (longer the second time) and ask again; only then does the caller fall back to its template.
+      if ((res.status === 429 || res.status === 503) && attempt < 2) {
+        // 429 = the free tier is rate-limiting, 503 = the model is busy ("high demand"). Both pass: wait a little (longer the second time) and ask again; only then does the caller fall back.
         const ra = res.headers.get('retry-after');
         const secs = ra !== null && ra !== '' && Number.isFinite(Number(ra)) ? Number(ra) : 2 * (attempt + 1);
         const wait = Math.min(8000, secs * 1000);
@@ -58,15 +58,33 @@ export class GeminiLLM implements LLM {
   get name() { return `gemini:${this.cfg.modelSmall}/${this.cfg.modelLarge}`; }
 
   async complete(req: CompleteRequest): Promise<string> {
-    const model = req.tier === 'small' ? this.cfg.modelSmall : this.cfg.modelLarge;
+    const wanted = req.tier === 'small' ? this.cfg.modelSmall : this.cfg.modelLarge;
+    const other = req.tier === 'small' ? this.cfg.modelLarge : this.cfg.modelSmall;
+    try {
+      return await this.generate(wanted, req);
+    } catch (e) {
+      // A busy, rate-limited or slow model should not leave the customer without an answer: try the other model once before the caller falls back to its template.
+      const transient = e instanceof ProviderError && (e.status === undefined || e.status === 429 || e.status === 503 || e.status >= 500);
+      if (transient && other !== wanted) return await this.generate(other, req);
+      throw e;
+    }
+  }
+
+  private async generate(model: string, req: CompleteRequest): Promise<string> {
     const generationConfig: Record<string, unknown> = { maxOutputTokens: req.maxTokens ?? 400, temperature: 0.2 };
     if (req.json) generationConfig.responseMimeType = 'application/json';
-    if (this.cfg.thinkingBudget !== undefined) generationConfig.thinkingConfig = { thinkingBudget: this.cfg.thinkingBudget };
-    const data = await call(this.cfg, `models/${model}:generateContent`, {
+    const send = (withThinking: boolean) => call(this.cfg, `models/${model}:generateContent`, {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: 'user', parts: [{ text: req.user }] }],
-      generationConfig,
+      generationConfig: withThinking && this.cfg.thinkingBudget !== undefined ? { ...generationConfig, thinkingConfig: { thinkingBudget: this.cfg.thinkingBudget } } : generationConfig,
     }, GENERATE_TIMEOUT_MS);
+    let data: any;
+    try { data = await send(true); }
+    catch (e) {
+      // Newer models reject the old thinkingBudget shape with a 400. Ask again without it rather than failing.
+      if (this.cfg.thinkingBudget !== undefined && e instanceof ProviderError && e.status === 400) data = await send(false);
+      else throw e;
+    }
     const parts: { text?: string; thought?: boolean }[] = data?.candidates?.[0]?.content?.parts ?? [];
     const text = parts.filter((p) => !p.thought).map((p) => p.text ?? '').join('').trim();
     if (!text) throw new ProviderError(`Gemini returned no text (${data?.candidates?.[0]?.finishReason ?? 'no candidate'})`);
