@@ -85,25 +85,6 @@ async function toggleSource(chip, id, msg) {
   host.append(s ? sourceCard(s) : h('div', { class: 'src', 'data-id': id }, h('p', {}, `I could not load ${id} just now. You can find it under Help.`)));
 }
 
-// ---------------------------------------------------------------- "how I decided"
-function why(t) {
-  if (!t) return null;
-  const rows = [];
-  const add = (k, v) => v !== undefined && v !== '' && rows.push(h('div', { class: 'wr' }, h('b', {}, k), h('span', {}, v)));
-  add('Stage', t.stage);
-  add('Answer written by', t.llm?.answer ? `${t.llm.model ?? 'the model'}, then checked` : 'a fixed template (no model needed)');
-  if (t.llm?.fallback) add('Fell back because', t.llm.fallback);
-  add('FAQ cache', t.cache);
-  for (const r of t.rulesChecked || []) add(`Rules for “${r.issue}”`, `${r.fetched} fetched, ${r.applicable.length} apply (${r.applicable.join(', ') || 'none'}), ${r.live.length} in force (${r.live.join(', ') || 'none'})${r.held.length ? `, held: ${r.held.join(', ')}` : ''}`);
-  for (const d of t.decisions || []) add(`Decision: ${d.type}`, `${d.status}${d.allowed.length ? `; allowed: ${d.allowed.join(', ')}` : ''}${d.denied.length ? `; not allowed: ${d.denied.join(', ')}` : ''}${d.held?.length ? `; for a person to settle: ${d.held.join(', ')}` : ''}`);
-  if ((t.retrieved || []).length) add('Read', t.retrieved.map((r) => `${r.id}${r.stale ? ' (replaced)' : ''}${r.conflict ? ' (disputed)' : ''}`).join(', '));
-  if ((t.guards || []).length) add('Checks', t.guards.join(' · '));
-  if (t.missing?.length) add('Still needed', t.missing.join(', '));
-  if (t.ticketId) add('Ticket', t.ticketId);
-  if (t.ms !== undefined) add('Time', `${t.ms} ms`);
-  return h('details', { class: 'why' }, h('summary', {}, 'How I decided'), rows);
-}
-
 // ---------------------------------------------------------------- messages
 function productCard(p) {
   return h('a', { class: 'pc', href: `#/p/${p.id}`, onclick: () => { if (matchMedia('(max-width:700px)').matches) setOpen(false); } },
@@ -116,7 +97,6 @@ function messageEl(m, { last } = {}) {
   const wrap = h('div', { class: 'mwrap bot' }, bub, h('div', { class: 'srcs' }));
   if (m.products?.length) wrap.append(h('div', { class: 'pcs' }, m.products.map(productCard)));
   if (m.ticketId && auth.user()) wrap.append(h('a', { class: 'btn small tklink', href: `#/tickets/${m.ticketId}`, onclick: () => { if (matchMedia('(max-width:700px)').matches) setOpen(false); } }, icon('chat', 16), `Open ticket ${m.ticketId}`));
-  const w = why(m.trace); if (w) wrap.append(w);
   if (m.role === 'error') wrap.append(h('button', { class: 'btn ghost small', type: 'button', onclick: retry }, 'Try again'));
   if (last && m.suggestions?.length) wrap.append(h('div', { class: 'sugg' }, m.suggestions.map((s) => h('button', { type: 'button', onclick: () => send(s) }, s))));
   return wrap;

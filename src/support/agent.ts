@@ -107,6 +107,12 @@ export class SupportAgent {
         return more ? { ...done, reply: `${done.reply.replace(/\s*Anything else I can help with\?$/, '')}\n\n${more}` } : done;
       }
     }
+    // "Where will I receive my refund / in which account?" is a question about the Refund Policy, not a status check on an order, so it is
+    // answered from F1 whether or not a refund exists yet (the status answer "I don't see a refund" is the wrong reply to it).
+    if (!refundQ && !ex.orderId && this.asksWhereRefundGoes(text)) {
+      const more = await this.refundFollowUp(state, trace, /\b(when|how (long|many days|soon))\b/i.test(text));
+      if (more) return { route: 'case', reply: more, suggestions: ['Talk to a human'] };
+    }
     if (refundQ) {
       const more = await this.refundFollowUp(state, trace);
       if (more) return { route: 'case', reply: more, suggestions: ['Talk to a human'] };
@@ -407,8 +413,15 @@ export class SupportAgent {
     return refundish && /\b(when|how (long|many days|soon)|where|which (account|method)|how (will|do|can) i (get|receive))\b/i.test(text);
   }
 
+  /** "Where will I receive my refund", "in which account / source does the money come": about the destination, not the status. */
+  private asksWhereRefundGoes(text: string): boolean {
+    if (!/\b(refunds?|money|payment|amount|credited?)\b/i.test(text)) return false;
+    return /\b(where|which|what|how)\b[^.?!]{0,50}\b(receive|get|got|credited?|go(es)?|sent|send|paid|pay|come|account|method|source|bank|card|upi|wallet|mode)\b/i.test(text)
+      && !/^\s*(where('| i)?s|where is|status of)\s+(my|the)\s+refund\W*$/i.test(text);
+  }
+
   /** Where a refund goes and how long it takes, read straight from the Refund Policy so the figures are the policy's own. */
-  private async refundFollowUp(state: CaseState, trace: Trace): Promise<string | null> {
+  private async refundFollowUp(state: CaseState, trace: Trace, withTiming = true): Promise<string | null> {
     const got = await this.d.store.getChunks(['F1', 'F2']);
     const f1 = got.find((c) => c.id === 'F1'), f2 = got.find((c) => c.id === 'F2');
     if (!f1 || !f2 || f1.supersededBy || f2.supersededBy) return null;
@@ -419,7 +432,7 @@ export class SupportAgent {
     return [
       reg.length ? `Here is how your refund${reg.length > 1 ? 's' : ''} (${reg.join(', ')}) will reach you.` : 'Here is how an approved refund reaches you.',
       `• **Where it goes** [F1]: ${f1.text}${pay ? ` ${pay}` : ''}`,
-      `• **How long** [F2]: ${f2.text}`,
+      ...(withTiming ? [`• **How long** [F2]: ${f2.text}`] : []),
     ].join('\n');
   }
 

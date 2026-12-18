@@ -70,7 +70,7 @@ npm run deploy
 
 | Command | What it does |
 |---|---|
-| `npm test` | 266 tests (vitest), including `tests/assessment.test.ts`, which checks the assessment's ten situations by decision and policy reference |
+| `npm test` | 268 tests (vitest), including `tests/assessment.test.ts`, which checks the assessment's ten situations by decision and policy reference |
 | `npm run typecheck` | strict TypeScript, no emit |
 | `npm run scenarios` | 42 messy-customer conversations (77 checks) (typos, slang, Hinglish, interruptions, injections) against the **real Gemini** key in `.env`, with in-memory data; also checks the engine's decisions |
 | `npm run demo` | regenerates `docs/DEMO.md` offline and deterministically |

@@ -128,4 +128,19 @@ describe('messy wording', () => {
     expect(r.route).toBe('faq');
     expect(r.reply).not.toMatch(/reliable information/);
   });
+
+  it('"where will I receive my refund" and "in which account" are answered from the Refund Policy (F1), not with a refund-status reply, even before any refund exists', async () => {
+    const r = await converse(await makeApp(), ['KRB-10001 aarav.mehta@example.com where is my order', 'Can you tell where i will receive my refund', 'Okay and in which source i will receive the refund', 'No i meant where i will receive the payment in which bank account']);
+    for (const x of r.slice(1)) {
+      expect(x.reply).toMatch(/\[F1\]/);
+      expect(x.reply).not.toMatch(/don't see a refund/);
+    }
+    expect(r[1].reply).not.toMatch(/\[F2\]/); // asked only where, so no timeline is added
+  });
+
+  it('"where is my refund" is still a status check, and "when and where" gets both policies', async () => {
+    const r = await converse(await makeApp(), ['KRB-10001 aarav.mehta@example.com where is my order', 'where is my refund', 'when and where will i get my refund']);
+    expect(r[1].reply).toMatch(/don't see a refund/);
+    expect(r[2].reply).toMatch(/\[F1\].*\[F2\]/s);
+  });
 });
