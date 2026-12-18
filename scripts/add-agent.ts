@@ -1,5 +1,6 @@
 // Makes a support agent: someone who can open the support desk (#/desk) and answer tickets.
 //   npm run add-agent -- you@example.com "Your Name"
+//   npm run add-agent -- you@example.com "New Name" --rename     (only changes the name of an existing agent; the password stays)
 // Self-signup can never make an agent, so this is the only way in. It always sets a NEW password, even for an email that already has an
 // account, so nobody who registered that address first can sign in as staff. The password is asked for with nothing shown on screen
 // (or taken from AGENT_PASSWORD, for scripts).
@@ -11,7 +12,9 @@ import type { User } from '../src/types.js';
 
 loadDotEnv();
 const cfg = readConfig(process.env);
-const [email, ...nameParts] = process.argv.slice(2);
+const args = process.argv.slice(2);
+const renameOnly = args.includes('--rename');
+const [email, ...nameParts] = args.filter((a) => a !== '--rename');
 const name = nameParts.join(' ').trim() || 'Support';
 if (!email || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { console.error('Usage: npm run add-agent -- you@example.com "Your Name"'); process.exit(1); }
 if (!cfg.supabase) { console.error('Set SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY in .env first. (The local demo server keeps everything in memory, so an agent made here would not exist there.)'); process.exit(1); }
@@ -32,6 +35,15 @@ function askHidden(q: string): Promise<string> {
     };
     stdin.on('data', onData);
   });
+}
+
+if (renameOnly) {
+  const store = new SupabaseStore(new Rest(cfg.supabase));
+  const existing = await store.getUserByEmail(email);
+  if (!existing || existing.role !== 'agent') { console.error('No support agent with that email. Create one without --rename.'); process.exit(1); }
+  await store.updateUser({ ...existing, name });
+  console.log(`${email} is now called "${name}". Sign out and in again to see it.`);
+  process.exit(0);
 }
 
 const password = process.env.AGENT_PASSWORD || await askHidden('New password for this agent (at least 10 characters, nothing is shown): ');

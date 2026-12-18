@@ -26,7 +26,9 @@ const CANON: Record<string, string> = {
 
 const STOP = new Set(('a an the and or but if of to in on at for with from by is are was were be been am it its i me my we our you your this that these those ' +
   'do does did can could would should will have has had not no so as than then there their they them what when where which who how about into over under up out just please ' +
-  'long take takes took get got today tell know want need help thing things something anything say make made let').split(' '));
+  'long take takes took get got today tell know want need help thing things something anything say make made let ' +
+  // chat filler: it says nothing about the question, but it dilutes how much of the question a policy section covers
+  'u ur r lol lmao pls plz bro bhai yaar hey hi hii hello ok okay thx ya yea yeah btw tbh').split(' '));
 
 export function stem(w: string): string {
   if (w.length > 5 && w.endsWith('ing')) return w.slice(0, -3);
@@ -44,6 +46,33 @@ export function tokenize(text: string, keepStop = false): string[] {
     out.push(CANON[raw] ?? stem(raw));
   }
   return out;
+}
+
+/** Words customers actually mistype, checked one slip at a time (a missing, extra, changed or swapped letter) against the words the policies use. */
+const VOCAB = [...Object.keys(CANON), 'return', 'refund', 'exchange', 'delivery', 'payment', 'warranty', 'package', 'courier', 'address', 'invoice', 'received', 'ordered', 'cash', 'policy', 'charged', 'replacement', 'shipping'];
+function oneSlip(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const ra = a.slice(i), rb = b.slice(i);
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1) || (ra.length > 1 && rb.length > 1 && ra[0] === rb[1] && ra[1] === rb[0] && ra.slice(2) === rb.slice(2));
+}
+const SLANG: Record<string, string> = { u: 'you', ur: 'your', r: 'are', wat: 'what', abt: 'about', whats: 'what is', wheres: 'where is', hows: 'how is' };
+const KNOWN = new Set(VOCAB);
+const FILLER = new Set(['lol', 'lmao', 'pls', 'plz', 'bro', 'bhai', 'yaar', 'hii', 'btw', 'tbh']);
+
+/**
+ * Tidies a customer's wording before it is searched: slang ("u", "ur"), filler ("lol", "bro") and a one-letter typo in a policy
+ * word ("shiping", "retrun", "replacment") are fixed, and a bare 6-digit pin code is dropped (the pin-code checker handles those).
+ */
+export function cleanQuery(q: string): string {
+  return q.toLowerCase().replace(/\b\d{6}\b/g, ' ').split(/([^a-z0-9₹']+)/).map((tok) => {
+    if (!/^[a-z']+$/.test(tok)) return tok;
+    if (FILLER.has(tok)) return '';
+    if (SLANG[tok]) return SLANG[tok];
+    if (tok.length >= 6 && !KNOWN.has(tok) && !STOP.has(tok)) { const fix = VOCAB.find((v) => v.length >= 5 && oneSlip(tok, v)); if (fix) return fix; }
+    return tok;
+  }).join('').replace(/\s+/g, ' ').trim();
 }
 
 export function normalizeQuery(q: string): string {

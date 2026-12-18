@@ -4,6 +4,7 @@ import type { Embedder, LLM } from '../llm/types.js';
 import { LocalEmbedder, NoLLM } from '../llm/offline.js';
 import { GeminiEmbedder, GeminiLLM, type GeminiConfig } from '../llm/gemini.js';
 import { buildCorpus, embedAll, type Corpus } from '../rag/ingest.js';
+import { ProviderError } from '../llm/types.js';
 import { MemoryStore } from '../store/memory.js';
 import { Retriever } from '../rag/retriever.js';
 import { Catalogue } from '../shop/catalogue.js';
@@ -23,12 +24,34 @@ export interface MemoryAppOptions {
   gemini?: GeminiConfig;
 }
 
+/**
+ * The free Gemini tier counts every text in a batch as a request (about 100 a minute), so embedding all the policies at once
+ * is refused with a 429. Do it a few at a time, pause between batches and wait out a 429, as `npm run ingest` does.
+ */
+async function embedPaced(corpus: Corpus, embedder: Embedder): Promise<number[][]> {
+  const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+  const BATCH = 20;
+  const out: number[][] = [];
+  console.log(`Embedding ${corpus.chunks.length} policy sections with ${embedder.name} (once; the result is kept in data/.cache)...`);
+  for (let i = 0; i < corpus.chunks.length; i += BATCH) {
+    for (let attempt = 1; ; attempt++) {
+      try { out.push(...(await embedAll(corpus.chunks.slice(i, i + BATCH), embedder, BATCH))); break; }
+      catch (e) {
+        if (!(e instanceof ProviderError && e.status === 429) || attempt >= 6) throw e;
+        await sleep(30_000);
+      }
+    }
+    if (i + BATCH < corpus.chunks.length) await sleep(13_000);
+  }
+  return out;
+}
+
 /** Embedding 140 chunks on every restart would burn free-tier quota, so vectors are kept on disk per knowledge-base version. */
 async function vectorsFor(corpus: Corpus, embedder: Embedder): Promise<number[][]> {
   if (embedder instanceof LocalEmbedder) return embedAll(corpus.chunks, embedder);
   const file = path.join(ROOT, 'data', '.cache', `vectors-${corpus.version}-${embedder.name.replace(/[^\w.-]/g, '_')}.json`);
   try { return JSON.parse(fs.readFileSync(file, 'utf8')) as number[][]; } catch { /* not cached yet */ }
-  const v = await embedAll(corpus.chunks, embedder);
+  const v = embedder.name.startsWith('gemini') ? await embedPaced(corpus, embedder) : await embedAll(corpus.chunks, embedder);
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, JSON.stringify(v));
   return v;

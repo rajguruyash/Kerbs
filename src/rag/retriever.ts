@@ -2,7 +2,7 @@ import type { ChunkKind, RetrievedChunk } from '../types.js';
 import type { Embedder } from '../llm/types.js';
 import type { Store } from '../store/types.js';
 import { parseBudget } from '../util/budget.js';
-import { normalizeQuery } from '../util/text.js';
+import { cleanQuery, normalizeQuery } from '../util/text.js';
 import { rerank } from './rerank.js';
 
 export interface RetrieveOpts {
@@ -24,6 +24,7 @@ export class Retriever {
 
   /** Never throws: no embedding simply means keyword-only retrieval. */
   async embedQuery(q: string): Promise<number[] | undefined> {
+    q = cleanQuery(q) || q;
     const key = normalizeQuery(q);
     const hit = this.memo.get(key);
     if (hit) return hit;
@@ -38,6 +39,7 @@ export class Retriever {
   }
 
   async retrieve(query: string, opts: RetrieveOpts = {}): Promise<RetrievedChunk[]> {
+    query = cleanQuery(query) || query;
     const embedding = opts.queryVector ?? (await this.embedQuery(query));
     const maxPrice = opts.maxPrice ?? parseBudget(query).max;
     const hits = await this.store.searchChunks({ text: query, embedding, k: 20, kinds: opts.kinds, maxPrice });

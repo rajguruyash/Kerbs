@@ -21,7 +21,8 @@
     "doctor": "tsx scripts/doctor.ts",
     "add-agent": "tsx scripts/add-agent.ts",
     "cf:dev": "wrangler dev",
-    "deploy": "npm run build:site && wrangler deploy"
+    "deploy": "npm run build:site && wrangler deploy",
+    "scenarios": "tsx scripts/scenarios.ts"
   },
   "dependencies": {
     "@hono/node-server": "^2.1.13",

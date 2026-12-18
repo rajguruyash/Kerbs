@@ -69,8 +69,21 @@ export function checkCited(reply: string, decisions: Decision[]): GuardResult {
   return { ok: true };
 }
 
+/** Internal field names ("next_steps") must never reach the customer. */
+export function checkNoKeys(reply: string): GuardResult {
+  const k = reply.match(/\b(next_steps|customer_asked_for|supersession_notes|follow_up|escalation_reason|order_id|customer_first_name)\b/);
+  return k ? { ok: false, problem: `reply leaks the internal field name ${k[0]}` } : { ok: true };
+}
+
+/** When two policies conflict and the engine could not choose, the reply must not claim that one of them won. */
+export function checkConflictClaims(reply: string, decisions: Decision[]): GuardResult {
+  const unsettled = decisions.some((d) => d.citations.some((c) => c.role === 'conflict'));
+  if (unsettled && /\b(takes?|took|has|have|given) precedence|\bprevails?\b|\bsupersede[sd]?\b|\boverrides?\b|\boverrode\b/i.test(reply)) return { ok: false, problem: 'reply says one of two conflicting policies won, but the engine left it open' };
+  return { ok: true };
+}
+
 export function runGuards(reply: string, decisions: Decision[], grounding: string, allowedCitations: Set<string>): { ok: boolean; problems: string[] } {
-  const results = [checkCitations(reply, allowedCitations), checkFigures(reply, grounding), checkIds(reply, grounding), checkPromises(reply, decisions), checkCited(reply, decisions)];
+  const results = [checkNoKeys(reply), checkConflictClaims(reply, decisions), checkCitations(reply, allowedCitations), checkFigures(reply, grounding), checkIds(reply, grounding), checkPromises(reply, decisions), checkCited(reply, decisions)];
   const problems = results.filter((r) => !r.ok).map((r) => r.problem!);
   return { ok: problems.length === 0, problems };
 }

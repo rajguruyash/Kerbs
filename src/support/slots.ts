@@ -23,10 +23,19 @@ export const ISSUE_LABEL: Record<IssueType | 'unclear', string> = {
 
 const newId = (state: CaseState, n: number) => `t${state.turns}.${n}`;
 
+/** "custm" is "custom": same word with one slip (a missing, extra or changed letter), for words long enough that a slip is not a different word. */
+function near(a: string, b: string): boolean {
+  if (a === b) return true;
+  if (a.length < 4 || b.length < 4 || Math.abs(a.length - b.length) > 1) return false;
+  let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++;
+  const ra = a.slice(i), rb = b.slice(i);
+  return ra.slice(1) === rb.slice(1) || ra.slice(1) === rb || ra === rb.slice(1);
+}
+
 function itemMatch(order: Order | undefined, hint: string | undefined): number | undefined {
   if (!order || !hint) return undefined;
-  const ht = new Set(tokenize(hint));
-  const scores = order.items.map((it) => tokenize(it.title).filter((t) => ht.has(t)).length);
+  const ht = tokenize(hint);
+  const scores = order.items.map((it) => tokenize(it.title).filter((t) => ht.some((h) => near(h, t))).length);
   const best = Math.max(...scores);
   if (best === 0 || scores.filter((s) => s === best).length > 1) return undefined;
   return scores.indexOf(best);
@@ -53,12 +62,21 @@ export function resolveItems(state: CaseState, order: Order | undefined) {
     if (byName !== undefined) i.itemIndex = byName;
     else if (new Set(order.items.map((x) => x.productId)).size === 1) i.itemIndex = 0;
   }
+  // Two pairs, two problems, and one of them is clearly about one pair: the other problem is about the other pair.
+  const open = state.issues.filter((i) => i.itemIndex === undefined && NEEDS_ITEM.includes(i.type) && !state.decided[i.id]);
+  if (open.length === 1 && /\b(pair|shoes?|sneakers?|runners?|trainers?|the other|other one|second|another)\b/i.test(open[0].itemHint ?? '')) {
+    const used = new Set(state.issues.filter((i) => i !== open[0] && i.itemIndex !== undefined).map((i) => i.itemIndex));
+    const left = order.items.map((_, n) => n).filter((n) => !used.has(n));
+    if (used.size && left.length === 1) open[0].itemIndex = left[0];
+  }
 }
 
 /** Fold one extraction into the case state. Anything the customer already told us is kept and never asked again. */
 export function applyExtraction(state: CaseState, ex: Extraction, order: Order | undefined, text: string) {
   let n = 0;
-  for (const m of ex.issues) {
+  // A single complaint whose wording named no pair ("I don't like both pairs") is judged by the whole message.
+  const mentions = ex.issues.map((m) => ({ ...m, itemHint: m.itemHint ?? (ex.issues.length === 1 ? text : undefined) }));
+  for (const m of mentions) {
     if (m.type === 'unclear') {
       if (!state.issues.length) state.issues.push({ id: newId(state, n++), type: 'unclear', itemHint: m.itemHint, wanted: m.wanted });
       else if (m.wanted) for (const i of state.issues) if (!state.decided[i.id]) i.wanted = i.wanted ?? m.wanted;
@@ -66,12 +84,19 @@ export function applyExtraction(state: CaseState, ex: Extraction, order: Order |
     }
     const dup = state.issues.find((i) => i.type === m.type && (!m.itemHint || !i.itemHint || itemMatch(order, i.itemHint) === itemMatch(order, m.itemHint) || i.itemHint === m.itemHint));
     if (dup) {
+      // Asking again where a refund is gets the status again: it is information, not a decision that was already made.
+      if (m.type === 'refund_status' && state.decided[dup.id]) delete state.decided[dup.id];
       dup.wanted = m.wanted ?? dup.wanted; dup.unworn = m.unworn ?? dup.unworn; dup.tagAttached = m.tagAttached ?? dup.tagAttached; dup.wantedSize = m.wantedSize ?? dup.wantedSize;
       continue;
     }
     const unclear = state.issues.find((i) => i.type === 'unclear');
     if (unclear) { Object.assign(unclear, { type: m.type, itemHint: m.itemHint ?? unclear.itemHint, wanted: m.wanted ?? unclear.wanted, wantedSize: m.wantedSize, unworn: m.unworn, tagAttached: m.tagAttached }); continue; }
     state.issues.push({ id: newId(state, n++), type: m.type, itemHint: m.itemHint, unworn: m.unworn, tagAttached: m.tagAttached, wantedSize: m.wantedSize, wanted: m.wanted });
+  }
+  // "I want it replaced or refunded" about a pair that has not arrived can only be about the delivery.
+  const vague = state.issues.find((i) => i.type === 'unclear' && !state.decided[i.id]);
+  if (vague && order && !order.deliveredAt && ['placed', 'verifying', 'in_transit', 'out_for_delivery'].includes(order.status) && (vague.wanted || ex.issues.some((m) => m.type === 'unclear' && m.wanted))) {
+    vague.type = order.shippedAt ? 'missing_package' : 'late_delivery';
   }
   resolveItems(state, order);
 
@@ -83,6 +108,7 @@ export function applyExtraction(state: CaseState, ex: Extraction, order: Order |
     if (kind === 'reason' && issue.type === 'unclear' && ex.choice && ex.choice <= REASON_OPTIONS.length) issue.type = REASON_OPTIONS[ex.choice - 1].type;
     if (kind === 'item' && order && issue.itemIndex === undefined) {
       if (ex.choice && ex.choice <= order.items.length) issue.itemIndex = ex.choice - 1;
+      else if (order.items.length > 1 && ALL_ITEMS.test(text)) issue.itemHint = text; // "both": resolveItems below makes one issue per pair
       else { const m = itemMatch(order, text); if (m !== undefined) issue.itemIndex = m; }
     }
     if (kind === 'unworn' && issue.unworn === undefined) issue.unworn = ex.unworn ?? (ex.answer ? ex.answer === 'yes' : undefined);

@@ -1,7 +1,7 @@
 import type { Order, Remedy, Ticket } from '../types.js';
 import type { CaseState, ChatResponse, Decision, Extraction } from './types.js';
 import type { AgentDeps, Trace } from './deps.js';
-import { extractRules, extractWithLLM, mergeExtractions } from './extract.js';
+import { extractRules, extractWithLLM, focusQuestion, looksLikeQuestion, mergeExtractions } from './extract.js';
 import { applyExtraction, ISSUE_LABEL, MAX_ASKS, missingSlots, questionFor } from './slots.js';
 import { decideIssue } from './decide.js';
 import { choices, composeReply, REMEDY_LABEL } from './respond.js';
@@ -13,6 +13,9 @@ import { checkPincode } from '../shop/serviceability.js';
 import { P } from '../policy/params.js';
 import { ago } from '../util/time.js';
 import { list } from '../util/text.js';
+
+/** What a stuck question was about, in words a customer can read in the hand-over message. */
+const STUCK_WHY: Record<string, string> = { item: 'which pair you mean', size: 'which size you want', reason: 'what went wrong', unworn: 'whether the pair is unworn', tag: 'whether the tags are on', order: 'which order this is', proof: 'the order details', address: 'the new address' };
 import { customerReply, MAX_TEXT, statusOf } from './tickets.js';
 
 type Out = Pick<ChatResponse, 'reply' | 'route' | 'suggestions' | 'products'>;
@@ -75,8 +78,8 @@ export class SupportAgent {
 
     // Speculative prefetch: the embedding and the LLM extraction do not depend on each other, so they run together.
     const wantsEmbedding = ['policy', 'product', 'other'].includes(rules.intent);
-    const wantsLLM = this.d.llm.available && text.length >= 40 && (rules.intent === 'case' || (rules.intent === 'other' && /\b(my|order|ordered|received|arrived|delivered)\b/i.test(text)));
-    const [qv, viaLlm] = await Promise.all([wantsEmbedding ? this.d.retriever.embedQuery(text) : Promise.resolve(undefined), wantsLLM ? extractWithLLM(this.d.llm, text, state.pending) : Promise.resolve(null)]);
+    const wantsLLM = this.d.llm.available && text.length >= 20 && (rules.intent === 'case' || (rules.intent === 'other' && /\b(my|order|ordered|received|arrived|delivered)\b/i.test(text)));
+    const [qv, viaLlm] = await Promise.all([wantsEmbedding ? this.d.retriever.embedQuery(focusQuestion(text)) : Promise.resolve(undefined), wantsLLM ? extractWithLLM(this.d.llm, text, state.pending) : Promise.resolve(null)]);
     let ex: Extraction = rules;
     if (viaLlm) { ex = mergeExtractions(rules, viaLlm); trace.llm.extract = true; trace.llm.model = this.d.llm.name; }
     trace.extraction = ex;
@@ -105,12 +108,15 @@ export class SupportAgent {
       const more = await this.refundFollowUp(state, trace);
       if (more) return { route: 'case', reply: more, suggestions: ['Talk to a human'] };
     }
-    if (state.stage === 'escalated' && state.ticketId && ex.intent === 'case' && !ex.orderId) {
+    // A bare "accept" or "no" when nothing is waiting for an answer is not a question about reseller policy.
+    const bareReply = (ex.accepts || ex.declines || ex.answer) && !ex.isQuestion && !ex.orderId && text.trim().split(/\s+/).length <= 3 && !state.pending.length && !open && state.stage !== 'recommended' && ex.intent !== 'case';
+    if (bareReply && state.turns > 1) return { route: 'smalltalk', reply: state.requests.length || state.ticketId ? 'Noted. Is there anything else I can help with?' : "There's nothing waiting for your yes or no right now. What would you like help with?", suggestions: [] };
+    if (state.stage === 'escalated' && state.ticketId && !ex.orderId && (ex.intent === 'case' || (ex.intent === 'other' && text.trim().length < 40 && !ex.isQuestion))) {
       return { route: 'escalation', reply: `Your case **${state.ticketId}** is with our support team. A specialist replies within ${P.escalationReplyBusinessDays} business day, and the summary is already attached, so you will not need to repeat anything.`, suggestions: [] };
     }
 
     const collecting = state.stage === 'collecting' && state.pending.length > 0;
-    const generalQuestion = ex.isQuestion && ['policy', 'product', 'pincode'].includes(ex.intent) && !ex.orderId && !ex.proof;
+    const generalQuestion = looksLikeQuestion(text) && ['policy', 'product', 'pincode'].includes(ex.intent) && !ex.orderId && !ex.proof;
     if (collecting && !generalQuestion && ex.intent !== 'status') return state.flow === 'status' ? this.statusFlow(state, ex, trace) : this.caseFlow(state, ex, text, trace);
 
     switch (ex.intent) {
@@ -124,6 +130,14 @@ export class SupportAgent {
         const p = state.context.productId ? this.d.catalogue.get(state.context.productId) : undefined;
         const about = p && /\b(this|these|it)\b/i.test(text) ? answerAboutProduct(this.d, p, text) : null;
         if (about) return { route: 'product', reply: about.reply, suggestions: about.suggestions, products: about.products };
+        if (/\b(flat[- ]?feet|flat[- ]?foot|arch support|high arch|plantar|orthotic|bunions?|knee pain|back pain|heel pain)\b/i.test(text)) {
+          const roomy = this.d.catalogue.products.filter((p) => /wide|roomy/i.test(p.fit)).slice(0, 3);
+          return { route: 'product', reply: `I don't have arch-support or medical-fit information for our pairs, and I won't guess about something that affects your feet. What I do know is the fit of each pair${roomy.length ? `. These have a wider or roomier fit:\n${roomy.map((p) => `• **${p.title}**: ${p.fit}`).join('\n')}` : '.'}\nFor a medical need, check with a doctor or podiatrist before choosing a pair.`, suggestions: ['Show me running shoes under ₹15,000', 'Which size should I pick?'] };
+        }
+        const other = text.match(/\b(nike|adidas|air jordan|jordans?|puma|new balance|asics|reebok|converse|vans|yeezy|skechers|crocs|fila|under armou?r)\b/i)?.[1];
+        if (other && !this.d.catalogue.brands().some((b) => text.toLowerCase().includes(b.toLowerCase()))) {
+          return { route: 'product', reply: `We don't stock ${other.replace(/^./, (c) => c.toUpperCase())} at Kerb. Our pairs come from ${list(this.d.catalogue.brands(), 'and')}. Tell me what you need (running, basketball, skate, everyday), a budget and your UK size, and I'll find the closest fit.`, suggestions: ['Show me running shoes under ₹15,000', 'Show me basketball shoes'] };
+        }
         const r = await answerProducts(this.d, state, ex, text, qv, trace);
         state.context.lastProducts = r.productIds;
         return { route: 'product', reply: r.reply, suggestions: r.suggestions, products: r.products };
@@ -132,7 +146,8 @@ export class SupportAgent {
         const p = state.context.productId ? this.d.catalogue.get(state.context.productId) : undefined;
         const about = p && /\b(this|these|it)\b/i.test(text) ? answerAboutProduct(this.d, p, text) : null;
         if (about) return { route: 'product', reply: about.reply, suggestions: about.suggestions, products: about.products };
-        const r = await answerFaq(this.d, text, qv ?? (await this.d.retriever.embedQuery(text)), trace);
+        const focus = focusQuestion(text);
+        const r = await answerFaq(this.d, focus, qv ?? (await this.d.retriever.embedQuery(focus)), trace);
         const reminder = state.stage === 'collecting' && state.pending.length ? await this.reminder(state) : '';
         return { route: 'faq', reply: r.reply + reminder, suggestions: r.suggestions };
       }
@@ -214,7 +229,7 @@ export class SupportAgent {
       id.justOpened ? this.orderLine(id.order) : ''].filter(Boolean).join(' ');
     if (missing.length) {
       const stuck = missing.find((s) => (state.asked[s.key] ?? 0) >= MAX_ASKS);
-      if (stuck) return this.escalate(state, `I still could not get "${stuck.kind}" after asking ${MAX_ASKS} times`, trace, id.order);
+      if (stuck) return this.escalate(state, `I couldn't work out ${STUCK_WHY[stuck.kind] ?? 'one detail'} after asking ${MAX_ASKS} times`, trace, id.order);
       const q = questionFor(missing[0], state, id.order, this.d.catalogue);
       state.asked[q.slot.key] = (state.asked[q.slot.key] ?? 0) + 1;
       state.pending = [q.slot.key];
@@ -261,9 +276,15 @@ export class SupportAgent {
   private async confirm(state: CaseState, ex: Extraction, text: string, trace: Trace): Promise<Out | null> {
     const open = Object.values(state.decided).filter((d) => d.status === 'recommend' && !state.requests.some((r) => r.issueId === d.issueId));
     if (!open.length || !state.orderId) return null;
-    if (ex.intent === 'case' && ex.issues.some((i) => i.type !== 'unclear') && !ex.accepts) return null; // a new problem, not an answer
     const named = namedRemedy(text);
     const allOpts = open.flatMap(choices);
+    // A short "no, I don't want that" answers the offer. The wording ("don't want") also looks like a change of mind, which it is not.
+    if (ex.declines && !named && !ex.accepts && !ex.orderId && text.trim().length < 40) {
+      state.stage = 'closed';
+      return { route: 'case', reply: "No problem, I've left everything as it is and nothing has been registered. If you'd rather have a person look at it, say **human**. Otherwise, is there anything else I can help with?", suggestions: ['Talk to a human'] };
+    }
+    // A named remedy from the offer ("I want my money back") is the answer even if a model labelled it a new issue.
+    if (ex.intent === 'case' && ex.issues.some((i) => i.type !== 'unclear') && !ex.accepts && !(named && allOpts.includes(named))) return null; // a new problem, not an answer
     if (named && !allOpts.includes(named) && !ex.isQuestion) {
       const d = open.find((x) => x.denied.includes(named) || (x.held ?? []).includes(named)) ?? open[0];
       const why = d.citations.filter((c) => c.role === 'applied' && c.decisive).map((c) => `[${c.ruleId}]`).join(' ');
@@ -274,6 +295,9 @@ export class SupportAgent {
       return { route: 'case', reply: "No problem, I've left everything as it is and nothing has been registered. Is there anything else I can help with?", suggestions: [] };
     }
     const choice = ex.choice;
+    // "both" / "all of them" after a reply that offered something for each pair means yes to all of it.
+    const everything = open.length > 1 && /^\s*(both|all|all of them|both of them|everything|all of it)\b[\s.!]*$/i.test(text);
+    if (everything) ex.accepts = true;
     if (!(ex.accepts || named || choice) || (ex.isQuestion && !ex.accepts)) return null;
 
     let cur = (await this.d.store.getOrder(state.orderId))!;
@@ -409,7 +433,7 @@ export class SupportAgent {
     if (had) return { route: 'escalation', reply: `This conversation is already with our team as case **${t.id}**, so I haven't opened a second one. Your latest message is on it.${state.userId ? ' Read their reply and write back under **Your tickets** (the Tickets link at the top).' : ''}`, suggestions: [] };
     return {
       route: 'escalation',
-      reply: `I've passed this to our support team as case **${t.id}** (${reason}). A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.${follow}`,
+      reply: `I've passed this to our support team as case **${t.id}** (${reason.replace(/^the customer /, 'you ')}). A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.${follow}`,
       suggestions: [],
     };
   }

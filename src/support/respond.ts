@@ -74,7 +74,8 @@ Hard rules:
 - If "supersession_notes" exist, explain in one sentence which policy took precedence and why.
 - If "follow_up" exists, say it plainly. If status is "escalate", say a person will review and why; promise no outcome.
 - Include the "next_steps" and the "facts" lines (fees, amounts, dates) exactly as written.
-- Do not write a closing question about accepting; the system adds that.`;
+- Do not write a closing question about accepting; the system adds that.
+- If the customer reports a problem, open with one short, sincere line acknowledging it. Never say "Welcome", never say "we hope you are loving" or similar, and never add a sign-off such as "Warm regards". Use the field names in plain words (say "next steps", never next_steps).`;
 
 export interface ComposeCtx { order?: Order; userText: string }
 export interface Composed { text: string; used: boolean; fallback?: string; guards: string[] }
