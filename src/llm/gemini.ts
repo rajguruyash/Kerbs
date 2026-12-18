@@ -20,15 +20,20 @@ const BASE = 'https://generativelanguage.googleapis.com/v1beta';
 /** Writing an answer may take a while (a model that thinks first can need half a minute), so it is allowed to; an embedding is quick. */
 const GENERATE_TIMEOUT_MS = 60_000;
 const EMBED_TIMEOUT_MS = 8_000;
+/** The model asked for first gets this long in total (retries included) before the other model is tried; measured: normal answers take 8 to 20 s, a busy model can take over a minute and then still fail. */
+const PREFERRED_BUDGET_MS = 35_000;
 /** Newer Gemini models think before they answer, and the thinking counts against maxOutputTokens. Without headroom the visible answer is cut off
  *  after a greeting or mid-word ("...regarding your order **KRB"). The caller's limit is for the words; this is extra room for the thinking. */
 const THINKING_HEADROOM = 2048;
 
-async function call(cfg: GeminiConfig, path: string, body: unknown, defaultTimeoutMs: number): Promise<any> {
+async function call(cfg: GeminiConfig, path: string, body: unknown, defaultTimeoutMs: number, budgetMs = Infinity): Promise<any> {
   const f = cfg.fetch ?? fetch;
+  const deadline = Date.now() + budgetMs;
   for (let attempt = 0; attempt < 3; attempt++) {
+    const left = deadline - Date.now();
+    if (left <= 0) throw new ProviderError('Gemini request failed: timed out');
     const ctl = new AbortController();
-    const timer = setTimeout(() => ctl.abort(), cfg.timeoutMs ?? defaultTimeoutMs);
+    const timer = setTimeout(() => ctl.abort(), Math.min(cfg.timeoutMs ?? defaultTimeoutMs, left));
     try {
       const res = await f(`${cfg.baseUrl ?? BASE}/${path}`, {
         method: 'POST', signal: ctl.signal,
@@ -64,7 +69,7 @@ export class GeminiLLM implements LLM {
     const wanted = req.tier === 'small' ? this.cfg.modelSmall : this.cfg.modelLarge;
     const other = req.tier === 'small' ? this.cfg.modelLarge : this.cfg.modelSmall;
     try {
-      return await this.generate(wanted, req);
+      return await this.generate(wanted, req, other !== wanted ? PREFERRED_BUDGET_MS : Infinity);
     } catch (e) {
       // A busy, rate-limited or slow model should not leave the customer without an answer: try the other model once before the caller falls back to its template.
       const transient = e instanceof ProviderError && (e.status === undefined || e.status === 429 || e.status === 503 || e.status >= 500);
@@ -73,14 +78,14 @@ export class GeminiLLM implements LLM {
     }
   }
 
-  private async generate(model: string, req: CompleteRequest): Promise<string> {
+  private async generate(model: string, req: CompleteRequest, budgetMs = Infinity): Promise<string> {
     const generationConfig: Record<string, unknown> = { maxOutputTokens: (req.maxTokens ?? 400) + THINKING_HEADROOM, temperature: 0.2 };
     if (req.json) generationConfig.responseMimeType = 'application/json';
     const send = (withThinking: boolean) => call(this.cfg, `models/${model}:generateContent`, {
       systemInstruction: { parts: [{ text: req.system }] },
       contents: [{ role: 'user', parts: [{ text: req.user }] }],
       generationConfig: withThinking && this.cfg.thinkingBudget !== undefined ? { ...generationConfig, thinkingConfig: { thinkingBudget: this.cfg.thinkingBudget } } : generationConfig,
-    }, GENERATE_TIMEOUT_MS);
+    }, GENERATE_TIMEOUT_MS, budgetMs);
     let data: any;
     try { data = await send(true); }
     catch (e) {

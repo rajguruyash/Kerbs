@@ -81,10 +81,13 @@ export class SupportAgent {
     const wantsLLM = this.d.llm.available && text.length >= 20 && (rules.intent === 'case' || (rules.intent === 'other' && /\b(my|order|ordered|received|arrived|delivered)\b/i.test(text)));
     const [qv, viaLlm] = await Promise.all([wantsEmbedding ? this.d.retriever.embedQuery(focusQuestion(text)) : Promise.resolve(undefined), wantsLLM ? extractWithLLM(this.d.llm, text, state.pending) : Promise.resolve(null)]);
     let ex: Extraction = rules;
-    if (viaLlm) { ex = mergeExtractions(rules, viaLlm); trace.llm.extract = true; trace.llm.model = this.d.llm.name; }
+    if (viaLlm) { ex = mergeExtractions(rules, viaLlm, text); trace.llm.extract = true; trace.llm.model = this.d.llm.name; }
     trace.extraction = ex;
 
-    if (ex.wantsHuman) return this.escalate(state, 'the customer asked to speak to a person', trace);
+    if (rules.wantsHuman) return this.escalate(state, 'the customer asked to speak to a person', trace);
+    // Angry, with no order and no problem we could act on: a person is the right answer, and saying so beats guessing at policies.
+    if (rules.frustrated && !ex.orderId && !ex.issues.some((i) => i.type !== 'unclear') && !state.pending.length) return this.escalate(state, 'the customer sounds very frustrated', trace);
+    if (ex.wantsHuman) return this.escalate(state, 'the customer seems to want a person to take over', trace);
 
     const addr = state.pending.find((k) => k.startsWith('address:'));
     if (addr) { const r = await this.addressFlow(state, addr, text, trace); if (r) return r; }
@@ -216,7 +219,9 @@ export class SupportAgent {
 
   // ---- complaints and requests -------------------------------------------------------
   private async caseFlow(state: CaseState, ex: Extraction, text: string, trace: Trace): Promise<Out> {
-    if (state.stage !== 'escalated' && ex.issues.some((i) => i.type !== 'unclear')) state.stage = 'collecting';
+    // Repeating a complaint that was already decided must not reopen the case: an offer that is waiting for a yes stays waiting.
+    const fresh = ex.issues.some((i) => i.type !== 'unclear' && !state.issues.some((s) => s.type === i.type));
+    if (state.stage !== 'escalated' && ex.issues.some((i) => i.type !== 'unclear') && !(state.stage === 'recommended' && !fresh)) state.stage = 'collecting';
     const firstTurn = !state.issues.length;
     const id = await this.identify(state, ex);
     applyExtraction(state, ex, id.order, text);
@@ -224,8 +229,17 @@ export class SupportAgent {
     if (!id.order) return await this.askIdentity(state, id.failed, id.locked, 'case');
     state.flow = undefined;
 
+    // What the customer says about personalisation is a claim; the order record is the fact. When they disagree, say so and go by the record.
+    const named = state.issues.filter((i) => i.itemIndex !== undefined).map((i) => id.order!.items[i.itemIndex!]).filter(Boolean);
+    const pool = named.length ? named : id.order.items;
+    const claimsStandard = /\b(not|isn'?t|no|non)[\s-]{0,3}(a\s+)?(custom|customi[sz]ed|personali[sz]ed)\b/i.test(text);
+    const claimsCustom = !claimsStandard && /\b(personali[sz]ed|customi[sz]ed|custom|monogram\w*|initials)\b/i.test(text);
+    const personalNote = claimsCustom && pool.length && pool.every((i) => !i.personalized)
+      ? `Our order record shows ${list(pool.map((i) => i.title), 'and')} ${pool.length > 1 ? 'are standard pairs' : 'is a standard pair'}, not Kerb Custom, so I'm applying the standard rules. If you ordered a custom pair, tell me the order ID.`
+      : claimsStandard && pool.some((i) => i.personalized)
+        ? `Our order record shows ${list(pool.filter((i) => i.personalized).map((i) => i.title), 'and')} as Kerb Custom, so the custom-pair rules apply.` : '';
     const missing = missingSlots(state, id.order, this.d.catalogue);
-    const lead = [(firstTurn || id.justOpened) && state.issues.some((i) => ['damaged', 'wrong_item', 'missing_package', 'late_delivery'].includes(i.type)) ? "I'm sorry about that, let's get it sorted." : '',
+    const lead = [personalNote, (firstTurn || id.justOpened) && state.issues.some((i) => ['damaged', 'wrong_item', 'missing_package', 'late_delivery'].includes(i.type)) ? "I'm sorry about that, let's get it sorted." : '',
       id.justOpened ? this.orderLine(id.order) : ''].filter(Boolean).join(' ');
     if (missing.length) {
       const stuck = missing.find((s) => (state.asked[s.key] ?? 0) >= MAX_ASKS);
@@ -248,7 +262,7 @@ export class SupportAgent {
     if (!decisions.length) {
       // Everything the customer has said was already decided, so there is nothing new to work out. Saying so beats re-running the policy engine on nothing.
       const reg = state.requests.length ? ` (${state.requests.map((r) => r.id).join(', ')})` : '';
-      return { route: 'case', reply: `I've already looked at everything you've told me about this order${reg}. If something new has gone wrong, describe it and I'll check it against the policies, or say **human** and I'll pass this to a specialist.`, suggestions: ['Talk to a human'] };
+      return { route: 'case', reply: `I've already looked at everything you've told me about this order${reg}. ${state.stage === 'recommended' ? 'The offer above is still open: reply **accept** to go ahead. ' : ''}If something new has gone wrong, describe it and I'll check it against the policies, or say **human** and I'll pass this to a specialist.`, suggestions: ['Talk to a human'] };
     }
     const esc = decisions.filter((d) => d.status === 'escalate');
     const follow = results.filter((r) => r.followUp && r.decision.status !== 'escalate');
@@ -278,17 +292,33 @@ export class SupportAgent {
     if (!open.length || !state.orderId) return null;
     const named = namedRemedy(text);
     const allOpts = open.flatMap(choices);
+    const defend = (d: Decision) => {
+      const why = d.citations.filter((c) => c.role === 'applied' && c.decisive).map((c) => `[${c.ruleId}]`).join(' ');
+      const notes = d.citations.filter((c) => c.role === 'superseded' && c.note).map((c) => c.note!);
+      const how = notes.length ? ` Here is how the policies fit together: ${notes.join(' ')}` : '';
+      return { route: 'case' as const, reply: `I understand, but for ${d.item?.title ?? 'this order'} I can only offer what policy ${why} allows (${list(choices(d).map((r) => REMEDY_LABEL[r]))}), and I'm not able to override it.${how} If you'd like someone to review your case, say **human** and I'll pass it to a specialist, or say **accept** to go ahead with ${list(choices(d).map((r) => REMEDY_LABEL[r]), 'or')}.`, suggestions: ['Accept', 'Talk to a human'] };
+    };
+    // Arguing the point ("the general policy says damaged items get a refund") or repeating the complaint is not a new problem: the decision stands and the offer stays open.
+    const sameIssue = ex.issues.length > 0 && ex.issues.every((i) => open.some((d) => d.type === i.type));
+    const arguing = /\b(refund|money back)\b/i.test(text) && /\b(policy|policies|rule|says|general|entitled|supposed|allowed|unfair|why|should)\b/i.test(text);
+    if (!ex.accepts && !ex.choice && !ex.orderId && !(named && allOpts.includes(named)) && (sameIssue || (arguing && !ex.issues.some((i) => i.type !== 'unclear')))) {
+      const held = open.find((x) => x.denied.length || (x.held ?? []).length);
+      if (held) return defend(held);
+    }
     // A short "no, I don't want that" answers the offer. The wording ("don't want") also looks like a change of mind, which it is not.
     if (ex.declines && !named && !ex.accepts && !ex.orderId && text.trim().length < 40) {
       state.stage = 'closed';
       return { route: 'case', reply: "No problem, I've left everything as it is and nothing has been registered. If you'd rather have a person look at it, say **human**. Otherwise, is there anything else I can help with?", suggestions: ['Talk to a human'] };
     }
+    // Demanding a remedy the policy denied ("just give me a refund") is pushback, even if a model filed it as a refund-status or change-of-mind issue.
+    if (named && !allOpts.includes(named) && !ex.isQuestion && !ex.accepts && ex.issues.every((i) => ['refund_status', 'change_of_mind', 'unclear'].includes(i.type))) {
+      const held = open.find((x) => x.denied.includes(named) || (x.held ?? []).includes(named));
+      if (held) return defend(held);
+    }
     // A named remedy from the offer ("I want my money back") is the answer even if a model labelled it a new issue.
     if (ex.intent === 'case' && ex.issues.some((i) => i.type !== 'unclear') && !ex.accepts && !(named && allOpts.includes(named))) return null; // a new problem, not an answer
     if (named && !allOpts.includes(named) && !ex.isQuestion) {
-      const d = open.find((x) => x.denied.includes(named) || (x.held ?? []).includes(named)) ?? open[0];
-      const why = d.citations.filter((c) => c.role === 'applied' && c.decisive).map((c) => `[${c.ruleId}]`).join(' ');
-      return { route: 'case', reply: `I understand, but for ${d.item?.title ?? 'this order'} I can only offer what policy ${why} allows (${list(choices(d).map((r) => REMEDY_LABEL[r]))}), and I'm not able to override it. If you'd like someone to review your case, say **human** and I'll pass it to a specialist.`, suggestions: ['Accept', 'Talk to a human'] };
+      return defend(open.find((x) => x.denied.includes(named) || (x.held ?? []).includes(named)) ?? open[0]);
     }
     if (ex.declines && !named && !ex.accepts) {
       state.stage = 'closed';
@@ -431,9 +461,12 @@ export class SupportAgent {
     trace.decisions = Object.values(state.decided);
     const follow = state.userId ? ` You can read their reply and write back under **Your tickets** (the Tickets link at the top), and the conversation continues there.` : ' Sign in to follow it and read their reply on the Tickets page.';
     if (had) return { route: 'escalation', reply: `This conversation is already with our team as case **${t.id}**, so I haven't opened a second one. Your latest message is on it.${state.userId ? ' Read their reply and write back under **Your tickets** (the Tickets link at the top).' : ''}`, suggestions: [] };
+    const frustrated = /frustrated|take over/.test(reason);
+    const sorry = frustrated ? "I'm sorry this has been so frustrating. " : '';
+    const why = frustrated ? '' : ` (${reason.replace(/^the customer asked to/, 'you asked to').replace(/^the customer /, '')})`;
     return {
       route: 'escalation',
-      reply: `I've passed this to our support team as case **${t.id}** (${reason.replace(/^the customer /, 'you ')}). A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.${follow}`,
+      reply: `${sorry}I've passed this to our support team as case **${t.id}**${why}. A specialist will reply within ${P.escalationReplyBusinessDays} business day. I've attached ${o ? 'the order, ' : ''}your messages and the policies I checked, so you won't need to repeat yourself.${follow}`,
       suggestions: [],
     };
   }

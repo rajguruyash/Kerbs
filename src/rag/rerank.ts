@@ -1,6 +1,7 @@
 import type { RetrievedChunk } from '../types.js';
 import type { ChunkHit } from '../store/types.js';
 import { tokenize } from '../util/text.js';
+import { serviceability } from '../data.js';
 
 const DURATION_Q = /\bhow (long|soon|many (days|weeks|hours|minutes))\b|\bhow much time\b|\bwhen (will|do|does|can)\b|\bby when\b|\bdeadline\b|\bwindow\b/i;
 const DURATION_T = /\b\d+\s*(to\s*\d+\s*)?(working\s+|business\s+|calendar\s+)?(days?|weeks?|hours?|minutes?)\b/i;
@@ -8,6 +9,9 @@ const PRICE_Q = /\bhow much\b|\bprice\b|\bcost\b|\bfee\b|\bcharge\b|\bworth\b/i;
 const SHOP_Q = /\b(show me|find me|recommend|looking for|do you (have|sell|stock)(?! (?:a |an |any )?(?:cash|cod|emi|policy|offer|coupon|free|gift|return|exchange|refund|warranty|kerb now|xpress|international|same|next))|which|best|cheap|under|below|budget|suggest|compare)\b/i;
 const HOWTO_Q = /\bhow (do|can|should|to)\b|\b(wash|clean|care|policy|return|refund|exchange|cancel|warranty|track)\b/i;
 const SIZE_Q = /\b(which size|what size|size chart|sizing|fit|fits|fitting|true to size|runs (small|large|big)|half a? ?size|between sizes|measure)\b/i;
+
+/** Cities customers name when asking about delivery. */
+const CITIES = new Set(('pune mumbai delhi noida gurgaon gurugram bengaluru bangalore hyderabad chennai kolkata ahmedabad jaipur lucknow surat nagpur indore bhopal kochi chandigarh goa patna thane nashik ' + serviceability.now.map((c) => c.city.toLowerCase()).join(' ')).split(/\s+/).flatMap((c) => tokenize(c)));
 
 export interface RerankOpts { issue?: string }
 
@@ -19,7 +23,10 @@ export interface RerankOpts { issue?: string }
  */
 export function rerank(query: string, hits: ChunkHit[], opts: RerankOpts = {}): RetrievedChunk[] {
   if (!hits.length) return [];
-  const qTerms = [...new Set(tokenize(query))];
+  const docTerms0 = hits.map((h) => new Set(tokenize(`${h.chunk.docTitle} ${h.chunk.title} ${h.chunk.text}`)));
+  // "shipping to pune": a place name after to/in/at/from that no candidate mentions says nothing about which policy answers (pin codes are the pin-code checker's job), so it is not held against the answer.
+  const places = new Set([...query.toLowerCase().matchAll(/\b(?:to|in|at|from|near)\s+([a-z]{3,})\b/g)].flatMap((m) => tokenize(m[1])).filter((t) => CITIES.has(t) || !docTerms0.some((s) => s.has(t))));
+  const qTerms = [...new Set(tokenize(query))].filter((t) => !places.has(t));
   const docTerms = hits.map((h) => new Set(tokenize(`${h.chunk.docTitle} ${h.chunk.title} ${h.chunk.text}`)));
   const N = hits.length;
   // A word that none of the candidates contain (a city, small talk like "forget it") says little about whether a section answers the question, so it counts for less than a rare word that does appear.

@@ -110,4 +110,22 @@ describe('messy wording', () => {
     const r = last(await converse(await makeApp(), ['which one is good for flat feet']));
     expect(r.reply).toMatch(/don't have arch-support/);
   });
+
+  it('an angry customer with no concrete problem is handed over honestly: it does not claim they asked for a person', async () => {
+    const r = last(await converse(await makeApp(), ['u idiots this is useless']));
+    expect(r.route).toBe('escalation');
+    expect(r.reply).toMatch(/sorry this has been so frustrating/);
+    expect(r.reply).not.toMatch(/you asked to speak to a person/);
+  });
+
+  it('a customer who does ask for a person is told so in those words', async () => {
+    const r = last(await converse(await makeApp(), ['i want to talk to a human']));
+    expect(r.reply).toMatch(/you asked to speak to a person/);
+  });
+
+  it('a city name does not stop the shipping-time question from finding the shipping policy', async () => {
+    const r = last(await converse(await makeApp(), ['how long does shiping take to pune']));
+    expect(r.route).toBe('faq');
+    expect(r.reply).not.toMatch(/reliable information/);
+  });
 });

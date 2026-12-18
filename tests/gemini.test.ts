@@ -145,3 +145,21 @@ describe('readConfig', () => {
     expect(c.chatRate).toBe(20);
   });
 });
+
+describe('GeminiLLM time budget', () => {
+  it('gives the preferred model 35 s in total, then asks the other model instead of waiting a minute or more', async () => {
+    vi.useFakeTimers();
+    try {
+      const ok = { candidates: [{ content: { parts: [{ text: 'from the small model' }] } }] };
+      const f = vi.fn((url: string, init: RequestInit) => url.includes('large-m')
+        ? new Promise<Response>((_, rej) => init.signal!.addEventListener('abort', () => rej(Object.assign(new Error('aborted'), { name: 'AbortError' }))))
+        : Promise.resolve(json(ok)));
+      const llm = new GeminiLLM({ apiKey: 'k', modelSmall: 'small-m', modelLarge: 'large-m', embedModel: 'e', fetch: f as unknown as typeof fetch });
+      const answer = llm.complete({ tier: 'large', system: 's', user: 'u' });
+      await vi.advanceTimersByTimeAsync(35_000);
+      expect(await answer).toBe('from the small model');
+      expect(f).toHaveBeenCalledTimes(2);
+      expect((f.mock.calls[1] as unknown as [string])[0]).toContain('models/small-m:');
+    } finally { vi.useRealTimers(); }
+  });
+});

@@ -140,7 +140,7 @@ export async function decideIssue(deps: AgentDeps, state: CaseState, order: Orde
   if (res.status === 'partial') {
     const x = res.disputes[0];
     const held = list(res.held.map((r) => REMEDY_LABEL[r]));
-    d.followUp = `One part is unsettled: ${held}. [${x.a.id}] (${x.a.docTitle}) and [${x.b.id}] (${x.b.docTitle}) give opposite answers for this kind of order and took effect on the same date, so I can't tell which one governs. I've opened case {TICKET} so a person confirms it; everything above still stands.`;
+    d.followUp = `One part is unsettled: ${held}. [${x.a.id}] (${x.a.docTitle}) and [${x.b.id}] (${x.b.docTitle}) conflict, and I can't tell which one governs: ${x.reason}. I've opened case {TICKET} so a person confirms it; everything above still stands.`;
     return done(d, { reason: x.reason });
   }
   return done(d);

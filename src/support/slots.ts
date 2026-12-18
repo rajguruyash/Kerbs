@@ -18,7 +18,7 @@ export const REASON_OPTIONS: { type: IssueType; label: string }[] = [
 export const ISSUE_LABEL: Record<IssueType | 'unclear', string> = {
   damaged: 'damaged or defective pair', wrong_item: 'wrong pair received', size_exchange: 'size exchange', change_of_mind: 'change of mind',
   late_delivery: 'delivery delay', missing_package: 'parcel not received', billing: 'billing', refund_status: 'refund status', cancel_order: 'cancellation',
-  authenticity: 'authenticity check', price_match: 'price match', address_change: 'address change', unclear: 'issue',
+  authenticity: 'authenticity check', price_match: 'price match', address_change: 'address change', missing_accessory: 'missing box or accessory', unclear: 'issue',
 };
 
 const newId = (state: CaseState, n: number) => `t${state.turns}.${n}`;
@@ -171,7 +171,8 @@ export function questionFor(slot: Slot, state: CaseState, order: Order | undefin
       return { slot, text: `${asked > 0 ? 'Just so I pick the right policy, please reply with a number' : 'What best describes the problem'}${order && order.items.length === 1 ? ` with ${order.items[0].title}` : ''}?\n${REASON_OPTIONS.map((o, n) => `${n + 1}. ${o.label}`).join('\n')}\n\nOr describe it in your own words.`, suggestions: REASON_OPTIONS.map((_, n) => String(n + 1)) };
     case 'item': {
       const list = order!.items.map((it, n) => `${n + 1}. ${it.title}${it.size ? ` (UK ${it.size})` : ''}`).join('\n');
-      return { slot, text: `Which pair in order ${order!.id} is this about?\n${list}`, suggestions: order!.items.map((_, n) => String(n + 1)) };
+      const several = state.issues.filter((i) => i.type !== 'unclear' && i.type !== 'missing_accessory').length > 1;
+      return { slot, text: `Which pair in order ${order!.id} ${several && issue ? `is the “${ISSUE_LABEL[issue.type]}” complaint about` : 'is this about'}?\n${list}`, suggestions: order!.items.map((_, n) => String(n + 1)) };
     }
     case 'size': {
       const it = issue?.itemIndex !== undefined ? order!.items[issue.itemIndex] : undefined;

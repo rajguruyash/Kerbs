@@ -14,10 +14,13 @@ import type { AgentDeps } from '../support/deps.js';
 import type { RuntimeMode } from '../runtime.js';
 import { products, serviceability } from '../data.js';
 import { loadDocs, ROOT } from './load.js';
+import type { DocFile } from '../rag/ingest.js';
 
 export interface MemoryAppOptions {
   /** Freeze the clock (tests, the generated demo). Leave out for a live clock. */
   now?: Date;
+  /** Use these policy documents instead of the ones in data/ (tests that remove or change a policy). */
+  docs?: DocFile[];
   llm?: LLM;
   embedder?: Embedder;
   /** Use Gemini for the language model and embeddings while keeping the data in memory (local development with a key). */
@@ -60,7 +63,7 @@ async function vectorsFor(corpus: Corpus, embedder: Embedder): Promise<number[][
 /** The whole assistant running against an in-memory store: no database, and no network unless a Gemini key is given. */
 export async function createMemoryApp(opts: MemoryAppOptions = {}) {
   const warnings: string[] = [];
-  const corpus = buildCorpus(loadDocs(), products);
+  const corpus = buildCorpus(opts.docs ?? loadDocs(), products);
   if (corpus.problems.length) throw new Error('policy dataset has problems:\n' + corpus.problems.join('\n'));
 
   let embedder: Embedder = opts.embedder ?? (opts.gemini ? new GeminiEmbedder(opts.gemini) : new LocalEmbedder());

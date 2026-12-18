@@ -92,6 +92,8 @@ export interface IssueMention {
 export type Intent = 'case' | 'status' | 'product' | 'pincode' | 'policy' | 'other';
 
 export interface Extraction {
+  /** Angry wording (rules only). */
+  frustrated?: boolean;
   intent: Intent;
   orderId?: string;
   proof?: { email?: string; last4?: string };

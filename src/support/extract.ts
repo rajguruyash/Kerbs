@@ -12,7 +12,7 @@ const SIZE_ERR_SELF = /\b(ordered|picked|chose|selected|bought|took|booked)\s+(?
 const PATTERNS: [T, RegExp][] = [
   ['damaged', /\b(damag\w*|defect\w*|broken|broke|cracked?|torn|tear|ripped?|scuff\w*|stain\w*|crushed|ruined|peeling|unstitch\w*|loose stitch\w*|stitching (?:(?:is|has|was|are|started|starting|getting)\s+)*(?:come|coming|loose|undone|unravel\w*)|sole (?:(?:is|has|was|came|come|coming|getting|started|starting)\s+)*(?:off|apart|loose|separat\w*|peel\w*|detach\w*)|(?:fall\w*|fell|came|coming|come) apart|missing (?:lace|laces|insole|part))\b/i],
   ['wrong_item', /\bwrong (item|product|pair|shoes?|sneakers?|size|colou?r|model|one|box|version)|not what i (ordered|paid for|purchased)|different (pair|item|product|model|colou?r|size|shoes?) (than|from)|sent me (the )?wrong|(received|got|delivered|sent) (a |the )?(different|wrong)|someone else'?s order|ordered (a )?(?:size )?(?:uk ?)?\d+ (?:but|and) (?:got|received)/i],
-  ['size_exchange', /\b(too|a bit|slightly|bit|really)\s+(small|tight|big|large|loose|narrow|wide|short|long)\b|\b(doesn'?t|does not|don'?t|do not|didn'?t|won'?t|isn'?t|aren'?t)\s+(fit|fitting|the right size|my size)|exchange (?:it |them |this |the pair )?(?:for|to|in|with)?\s*(?:a |the )?(?:size|uk|\d)|change (?:it |them |this |the pair )?(?:to|for) (?:a |the )?(?:size |uk )?\d{1,2}\b|swap (?:it |them |this |the pair )?(?:for|to)\b|size exchange|swap (?:the )?size|change (?:the |my )?size|need (?:a )?(?:bigger|smaller|larger|different|another) size|fits? (?:badly|poorly|small|big|tight)/i],
+  ['size_exchange', /\b(a |another |different|other|new) (uk )?size\b|\b(too|a bit|slightly|bit|really)\s+(small|tight|big|large|loose|narrow|wide|short|long)\b|\b(doesn'?t|does not|don'?t|do not|didn'?t|won'?t|isn'?t|aren'?t)\s+(fit|fitting|the right size|my size)|exchange (?:it |them |this |the pair )?(?:for|to|in|with)?\s*(?:a |the )?(?:size|uk|\d)|change (?:it |them |this |the pair )?(?:to|for) (?:a |the )?(?:size |uk )?\d{1,2}\b|swap (?:it |them |this |the pair )?(?:for|to)\b|size exchange|swap (?:the )?size|change (?:the |my )?size|need (?:a )?(?:bigger|smaller|larger|different|another) size|fits? (?:badly|poorly|small|big|tight)/i],
   ['missing_package', /\b(hasn'?t|has not|have not|haven'?t|never|still not|not yet|didn'?t|did not)\s+(arrived?|come|received?|delivered|got|showed)\b|never (arrived|received|came|showed|got)|(lost|missing)\s+(package|parcel|order|shipment)|not received|(shows?|says?|marked|showing)\s+(as\s+)?delivered.{0,40}(not|never|didn'?t|haven'?t)|delivered but.{0,25}(not|never|didn'?t|haven'?t)|where is my (parcel|package)/i],
   ['late_delivery', /(?<!too )\b(late|delayed|delay|overdue)\b|taking (too )?long|too long|still (not )?(shipped|dispatched|processing|verif\w*)|(not|never) (been )?(shipped|dispatched)|\b(over|more than|almost|nearly) \d+ (weeks?|months?)\b|no update|stuck/i],
   ['billing', /(charged|billed|debited|deducted) (me )?(twice|two times|2 times|2x|double|again|more than once)|double[- ]charg\w*|duplicate (charge|payment)|paid twice|two (charges|payments)|overcharg\w*/i],
@@ -20,6 +20,8 @@ const PATTERNS: [T, RegExp][] = [
   ['cancel_order', /\bcanc\w{0,2}l\w*\s+(my|the|this|that|an?)?\s*(order|pair|purchase)\b|\b(want|need|like|wish|going) to canc\w{0,2}l\w*\b|\bcancel it\b|\bcanc\w{0,2}l\w*\b.{0,40}\bKRB[-\s#]?\d{5}|\bKRB[-\s#]?\d{5}\b.{0,40}\bcanc\w{0,2}l\w*/i],
   ['authenticity', /\b(fake|counterfeit|replica|knock-?off|not (an )?(authentic|genuine|original|real)|is (it|this|my pair|the pair) (authentic|genuine|real|original|legit|fake)|authenticity|legit ?check)\b/i],
   ['price_match', /price[- ]?match|match (the |their )?price|(cheaper|lower price|for less)\b.{0,30}(elsewhere|another|other (site|store|website)|on [a-z]+\.(com|in))|found (it|this|the same)?.{0,20}(cheaper|for less|lower)/i],
+  // A missing box, invoice or dust bag is not damage and no policy covers it, so it must be noticed (and handed to a person), not folded into another complaint.
+  ['missing_accessory', /\b(box|invoice|dust ?bag|accessor\w*|extra laces?)\b[^.!?]{0,15}\b(missing|not (included|there|inside))\b|\b(missing|came without|arrived without|no)\s+(the\s+)?(original\s+)?(shoe\s+)?(box|invoice|dust ?bag|accessor\w*)\b/i],
   ['address_change', /\b(change|update|edit|correct|wrong|different|new)\b.{0,20}\b(delivery )?(address|pin ?code|pincode)\b|deliver (it )?to (a |another )?(different|new) (address|place)|ship (it )?to (a |another )?(different|new)/i],
   ['change_of_mind', /changed my mind|don'?t (like|love|want)|doesn'?t (suit|match|look)|not what i (expected|wanted|hoped)|no longer (want|need)|not for me|prefer another|ordered by mistake|want to return|return (it|this|them|the)|send (it |them )?back|don'?t need/i],
 ];
@@ -32,6 +34,8 @@ const UNWORN = /\b(unworn|never (been )?worn|not (been )?worn|haven'?t worn|hasn
 const WORN = /\b(i('ve| have)? worn|i wore|been wearing|wore (them|it)|worn (them|it|once|twice|outside|out)|used (them|it)|walked in|already worn)\b/i;
 const TAG_ON = /\btags?\s+(is |are )?(still |both )?(attached|on|intact|there)|with (the )?(kerb )?tags?\b|didn'?t remove (the )?tag/i;
 const TAG_OFF = /\bno tags?\b|removed (the )?tags?|tags?\s+(is |are )?(missing|removed|gone|cut|torn off|off)|cut (off )?(the )?tags?/i;
+/** Anger with no concrete problem in it. A person should take over, and the hand-over should say so instead of claiming they asked for one. */
+const ANGRY = /\b(idiots?|useless|trash|garbage|worst|scam|fraud|pathetic|ridiculous|stupid|fed up|sick of|disgusting|furious|rubbish|nonsense|waste of)\b/i;
 const HUMAN = /\b(human|real person|representative|supervisor|manager|escalate|speak to (someone|a person)|talk to (someone|a person|an? (human|agent))|customer (service|care) (agent|executive)|live agent)\b/i;
 const ACCEPT = /^\s*(yes|yeah|yep|yup|ok|okay|sure|accept|go ahead|proceed|please do|sounds good|do it|confirm|fine|that works|let'?s do (it|that))\b|\bi accept\b|(?<!\bnot\s)(?<!n't\s)\bi('?d| would| will|'?ll)? (want|like) to (accept|go ahead|proceed|do (it|that))\b|(?<!\bnot\s)(?<!n't\s)\b(accept|take) (it|that|this|the (refund|replacement|offer|exchange))\b|\blet'?s (go ahead|proceed)\b/i;
 const DECLINE = /^\s*(no|nope|nah|not now|never ?mind|forget it|skip|don'?t)\b/i;
@@ -89,6 +93,7 @@ export function extractRules(text: string, ctx: ExtractCtx): Extraction {
   ex.greeting = GREETING.test(text);
   ex.thanks = THANKS.test(text);
   ex.wantsHuman = HUMAN.test(text);
+  ex.frustrated = ANGRY.test(text);
   ex.accepts = ACCEPT.test(text) && !/\b(do not|don'?t|won'?t|can'?t|cannot|never|not)\b[^.!?]*\b(accept|take|proceed|go ahead)\b/i.test(text);
   ex.declines = DECLINE.test(text);
   ex.isQuestion = /\?\s*$/.test(text.trim()) || QUESTION_START.test(text);
@@ -174,7 +179,7 @@ const llmSchema = z.object({
 
 const EXTRACT_SYSTEM = `You extract structured facts from a customer message to an online sneaker store's support chat.
 Return ONLY JSON: {"orderId": string|null, "issues": [{"type": ${[...ISSUE_TYPES, 'unclear'].map((t) => `"${t}"`).join('|')}, "itemHint": string|null, "unworn": boolean|null, "tagAttached": boolean|null, "wantedSize": string|null, "wanted": "refund"|"replacement"|"exchange"|null}], "unworn": boolean|null, "wantsHuman": boolean}
-Rules: one entry per distinct problem. "wrong_item" = the pair that arrived is not what they ordered. "size_exchange" = the pair is the right model but the size does not fit. "change_of_mind" = the pair is fine but they no longer want it. "late_delivery" = not shipped or delayed. "missing_package" = never arrived or marked delivered but not received. "billing" = charged more than once. "refund_status" = asking where a refund is. "cancel_order" = wants to cancel an order. "authenticity" = doubts the pair is genuine. "price_match" = found it cheaper elsewhere. "address_change" = change the delivery address. Use "unclear" when unhappy but no reason. Never guess: use null when the message does not say.`;
+Rules: one entry per distinct problem. "wrong_item" = the pair that arrived is not what they ordered (wrong model, colour or SIZE: "I received the wrong size" is wrong_item, not size_exchange). "size_exchange" = the pair is the right model but the size does not fit. "change_of_mind" = the pair is fine but they no longer want it. "late_delivery" = not shipped or delayed. "missing_package" = never arrived or marked delivered but not received. "billing" = charged more than once. "refund_status" = asking where a refund is. "cancel_order" = wants to cancel an order. "authenticity" = doubts the pair is genuine. "price_match" = found it cheaper elsewhere. "address_change" = change the delivery address. "missing_accessory" = the box, invoice or an extra is missing from the parcel (not the pair itself). Use "unclear" when unhappy but no reason. Never guess: use null when the message does not say.`;
 
 /** LLM extraction, validated with a schema. Any failure returns null so the rules result stands. */
 export async function extractWithLLM(llm: LLM, text: string, pending: string[]): Promise<Extraction | null> {
@@ -194,9 +199,31 @@ export async function extractWithLLM(llm: LLM, text: string, pending: string[]):
 }
 
 /** Rules are authoritative for IDs, proof, yes/no and choices. The LLM wins on how the problems are worded, when it returned something. */
-export function mergeExtractions(rules: Extraction, llm: Extraction | null): Extraction {
+/** Words that really do say "I no longer want it". A model sometimes files a bare "I want a refund" under change of mind, which
+ *  would get a refusal before the customer has said what is wrong, so that label needs words behind it. */
+const CHANGE_OF_MIND_WORDS = PATTERNS.find(([t]) => t === 'change_of_mind')![1];
+
+/**
+ * The rules are precise and run first; the model only ADDS what they missed. It never removes or replaces a rule finding, and a model
+ * label is dropped when it would contradict the words (change of mind without any such words; "size exchange" for a pair that arrived
+ * in the wrong size, which is a wrong item).
+ */
+export function mergeExtractions(rules: Extraction, llm: Extraction | null, text = ''): Extraction {
   if (!llm) return rules;
-  const issues = llm.issues.length ? llm.issues.map((i, n) => ({ ...i, wanted: i.wanted ?? rules.issues[n]?.wanted ?? rules.issues[0]?.wanted })) : rules.issues;
+  const have = new Set(rules.issues.map((i) => i.type));
+  const extra = llm.issues.filter((i) => {
+    if (i.type === 'unclear' || have.has(i.type)) return false;
+    if (i.type === 'change_of_mind' && !CHANGE_OF_MIND_WORDS.test(text)) return false;
+    if (i.type === 'size_exchange' && have.has('wrong_item')) return false;
+    if (i.type === 'wrong_item' && have.has('size_exchange')) return false;
+    return true;
+  });
+  const kept = rules.issues.map((i) => {
+    const same = llm.issues.find((x) => x.type === i.type);
+    return same ? { ...i, itemHint: i.itemHint ?? same.itemHint, wanted: i.wanted ?? same.wanted } : i;
+  });
+  // An "unclear" rule finding is a placeholder: once the model names something real it is no longer needed (but the customer's wanted remedy is kept).
+  const issues = [...(extra.length ? kept.filter((i) => i.type !== 'unclear') : kept), ...extra.map((i) => ({ ...i, wanted: i.wanted ?? rules.issues[0]?.wanted }))];
   return {
     ...rules,
     issues,

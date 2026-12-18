@@ -14,11 +14,11 @@ export const REMEDIES: Remedy[] = [
 
 export type IssueType =
   | 'damaged' | 'wrong_item' | 'size_exchange' | 'change_of_mind' | 'late_delivery' | 'missing_package'
-  | 'billing' | 'refund_status' | 'cancel_order' | 'authenticity' | 'price_match' | 'address_change';
+  | 'billing' | 'refund_status' | 'cancel_order' | 'authenticity' | 'price_match' | 'address_change' | 'missing_accessory';
 
 export const ISSUE_TYPES: IssueType[] = [
   'damaged', 'wrong_item', 'size_exchange', 'change_of_mind', 'late_delivery', 'missing_package',
-  'billing', 'refund_status', 'cancel_order', 'authenticity', 'price_match', 'address_change',
+  'billing', 'refund_status', 'cancel_order', 'authenticity', 'price_match', 'address_change', 'missing_accessory',
 ];
 
 export type Cond = boolean | number | string | { lt?: number; lte?: number; gt?: number; gte?: number };
